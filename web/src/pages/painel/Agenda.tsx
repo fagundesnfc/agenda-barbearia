@@ -1,0 +1,151 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
+import { ou, supabase } from '../../lib/supabase';
+import { useProfissionais } from '../../lib/consultas';
+import { useMudancasRealtime } from '../../lib/realtime';
+import { moeda } from '../../lib/formato';
+import { capitalizar, dataPorExtenso, hojeNoFuso, horaNoFuso, somarDias } from '../../lib/tz';
+import type { ItemAgenda } from '../../lib/tipos';
+import { BadgeStatus, Carregando, Erro, Vazio } from '../../components/ui';
+import { DetalheAgendamento } from './DetalheAgendamento';
+import { NovoAgendamento } from './NovoAgendamento';
+
+export function Agenda() {
+  const { barbearia, ehDono, meuProfissionalId } = useBarbeariaAtual();
+  const tz = barbearia.timezone;
+  const qc = useQueryClient();
+
+  const [data, setData] = useState(() => hojeNoFuso(tz));
+  const [filtro, setFiltro] = useState<string | 'todos'>('todos');
+  const [aberto, setAberto] = useState<ItemAgenda | null>(null);
+  const [novo, setNovo] = useState(false);
+  const [mostrarCancelados, setMostrarCancelados] = useState(false);
+
+  const profs = useProfissionais(barbearia.id);
+  const chave = ['agenda', barbearia.id, data];
+  const agenda = useQuery({
+    queryKey: chave,
+    queryFn: async () =>
+      ou(
+        await supabase.rpc('agenda_periodo', { p_barbearia: barbearia.id, p_de: data, p_ate: data }),
+      ) as ItemAgenda[],
+  });
+
+  // atualiza sozinho quando alguém agenda/cancela (inclusive pela página pública)
+  useMudancasRealtime('agendamentos', barbearia.id, () => {
+    qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] });
+  });
+
+  // colunas: dono vê todos os profissionais ativos; colaborador só ele mesmo
+  const colunas = useMemo(() => {
+    const lista = (profs.data ?? []).filter((p) => p.ativo || agenda.data?.some((a) => a.profissional_id === p.id));
+    return ehDono ? lista : lista.filter((p) => p.id === meuProfissionalId);
+  }, [profs.data, agenda.data, ehDono, meuProfissionalId]);
+
+  const visiveis = colunas.filter((p) => filtro === 'todos' || p.id === filtro);
+  const itens = (agenda.data ?? []).filter((a) => mostrarCancelados || a.status !== 'cancelado');
+  const ativos = (agenda.data ?? []).filter((a) => a.status !== 'cancelado' && a.status !== 'faltou');
+  const previsto = ativos.reduce((t, a) => t + a.valor_total_centavos, 0);
+  const hoje = hojeNoFuso(tz);
+
+  if (!ehDono && !meuProfissionalId) {
+    return <Vazio>Seu usuário ainda não está ligado a um profissional. Peça ao dono para fazer o vínculo em Equipe.</Vazio>;
+  }
+
+  return (
+    <div className="pilha">
+      <div className="linha-entre">
+        <div>
+          <h1 style={{ margin: 0 }}>
+            {data === hoje ? 'Hoje' : data === somarDias(hoje, 1) ? 'Amanhã' : capitalizar(dataPorExtenso(data).split(',')[0])}
+          </h1>
+          <small className="suave">{dataPorExtenso(data)}</small>
+        </div>
+        <button className="btn btn-primario" onClick={() => setNovo(true)}>+ Agendar</button>
+      </div>
+
+      <div className="linha" style={{ flexWrap: 'nowrap' }}>
+        <button className="btn btn-pequeno" onClick={() => setData(somarDias(data, -1))} aria-label="Dia anterior">←</button>
+        <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ minHeight: 36 }} />
+        <button className="btn btn-pequeno" onClick={() => setData(somarDias(data, 1))} aria-label="Próximo dia">→</button>
+        {data !== hoje && <button className="btn btn-pequeno" onClick={() => setData(hoje)}>Hoje</button>}
+      </div>
+
+      <div className="linha-entre">
+        <small className="suave">
+          {ativos.length} atendimento{ativos.length === 1 ? '' : 's'} · {moeda(previsto)} previsto
+        </small>
+        <label className="check" style={{ minHeight: 0, fontSize: '0.85rem' }}>
+          <input type="checkbox" checked={mostrarCancelados} onChange={(e) => setMostrarCancelados(e.target.checked)} />
+          cancelados
+        </label>
+      </div>
+
+      {ehDono && colunas.length > 1 && (
+        <div className="abas" role="group" aria-label="Profissional">
+          <button className="aba" aria-pressed={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos</button>
+          {colunas.map((p) => (
+            <button key={p.id} className="aba" aria-pressed={filtro === p.id} onClick={() => setFiltro(p.id)}>{p.nome}</button>
+          ))}
+        </div>
+      )}
+
+      {agenda.isLoading || profs.isLoading ? (
+        <Carregando />
+      ) : agenda.error ? (
+        <Erro erro={agenda.error} />
+      ) : colunas.length === 0 ? (
+        <Vazio>Cadastre um profissional para começar a usar a agenda.</Vazio>
+      ) : (
+        <div className="agenda-colunas" style={{ '--colunas': visiveis.length } as CSSProperties}>
+          {visiveis.map((p) => {
+            const doProf = itens.filter((a) => a.profissional_id === p.id);
+            return (
+              <section key={p.id} className="card card-plano" style={{ padding: 12 }}>
+                <div className="linha-entre" style={{ marginBottom: 8 }}>
+                  <h3 style={{ margin: 0 }}>{p.nome}</h3>
+                  <small className="suave">{doProf.filter((a) => a.status !== 'cancelado').length}</small>
+                </div>
+                {doProf.length === 0 ? (
+                  <small className="suave">Nenhum horário marcado.</small>
+                ) : (
+                  doProf.map((a) => (
+                    <button key={a.id} className={`evento evento-${a.status}`} onClick={() => setAberto(a)}>
+                      <div className="linha-entre">
+                        <span className="evento-hora">{horaNoFuso(a.inicio, tz)}–{horaNoFuso(a.fim, tz)}</span>
+                        <BadgeStatus status={a.status} />
+                      </div>
+                      <div className="evento-nome"><strong>{a.cliente_nome}</strong></div>
+                      <small className="suave">
+                        {a.servicos} · {moeda(a.valor_total_centavos)}{a.origem === 'balcao' ? ' · balcão' : ''}
+                      </small>
+                    </button>
+                  ))
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <DetalheAgendamento
+        item={aberto}
+        tz={tz}
+        nomeProfissional={profs.data?.find((p) => p.id === aberto?.profissional_id)?.nome}
+        aoFechar={() => setAberto(null)}
+        aoMudar={() => qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] })}
+      />
+      <NovoAgendamento
+        aberto={novo}
+        dataInicial={data}
+        aoFechar={() => setNovo(false)}
+        aoCriar={(d) => {
+          setNovo(false);
+          setData(d);
+          qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] });
+        }}
+      />
+    </div>
+  );
+}
