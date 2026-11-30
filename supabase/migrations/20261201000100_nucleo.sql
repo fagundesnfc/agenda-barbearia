@@ -284,6 +284,9 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' and new.status is distinct from old.status then
+    -- "desfazer" (ex.: concluído → agendado) limpa os carimbos que não valem mais
+    if new.status <> 'concluido' then new.concluido_em := null; end if;
+    if new.status <> 'cancelado' then new.cancelado_em := null; new.cancelado_por := null; end if;
     if new.status = 'confirmado' then new.confirmado_em := coalesce(new.confirmado_em, now()); end if;
     if new.status = 'concluido'  then new.concluido_em  := coalesce(new.concluido_em, now());  end if;
     if new.status = 'cancelado'  then
