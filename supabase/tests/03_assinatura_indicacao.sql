@@ -176,6 +176,19 @@ select teste.ok(
   (current_setting('teste.r')::jsonb -> 'criar_assinatura' ->> 'proximo_vencimento')::date = (current_date + interval '2 months')::date
   and (select meses_gratis_pendentes = 0 from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid),
   'mensalidade do indicador começa 1 mês depois (mês grátis usado)');
+
+-- teto: com 3 meses grátis já ganhos, nova indicação não dá mais
+update public.assinaturas set meses_gratis_ganhos = 3 where barbearia_id = current_setting('teste.b3')::uuid;
+update public.assinaturas set indicada_por = current_setting('teste.b3')::uuid, indicacao_recompensada = false,
+       primeiro_pagamento_em = null, primeira_cobranca_id = 'pay_6'
+ where barbearia_id = current_setting('teste.b1')::uuid;
+select set_config('teste.antes', (select acesso_ate::text from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid), true);
+select set_config('teste.r', public.asaas_processar_evento(
+  teste.evento('evt_10', 'PAYMENT_RECEIVED', 'pay_6', null, 9.90, current_date))::text, true);
+select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' is null
+  and (select meses_gratis_ganhos = 3 and acesso_ate = current_setting('teste.antes')::timestamptz
+       from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid),
+  'teto de 3 meses grátis por indicação');
 reset role;
 rollback to savepoint s3;
 

@@ -11,7 +11,9 @@
 --     Quem chama o Asaas são as Edge Functions (supabase/functions);
 --     a chave do Asaas nunca vai para o navegador.
 --   * Indicação: cada barbearia tem um código. Quando a indicada paga a
---     primeira mensalidade, quem indicou ganha 1 mês grátis.
+--     primeira mensalidade, quem indicou ganha 1 mês grátis (no máximo 3
+--     meses grátis por barbearia; depois disso a indicação conta, mas não
+--     dá mais meses).
 --   * Barbearias que já existiam (testes do dono do sistema) ficam isentas.
 --     Para isentar outra: Table Editor → assinaturas → status = 'isenta'.
 -- =============================================================================
@@ -185,7 +187,9 @@ begin
       update public.assinaturas set indicacao_recompensada = true where barbearia_id = v_ass.barbearia_id;
 
       select * into v_indicador from public.assinaturas where barbearia_id = v_ass.indicada_por for update;
-      if found and v_indicador.status <> 'isenta' then
+      if found and v_indicador.meses_gratis_ganhos >= 3 then
+        null; -- teto de 3 meses grátis atingido
+      elsif found and v_indicador.status <> 'isenta' then
         update public.assinaturas
            set acesso_ate = greatest(acesso_ate, now()) + interval '1 month',
                meses_gratis_ganhos = meses_gratis_ganhos + 1,

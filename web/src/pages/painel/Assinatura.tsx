@@ -220,7 +220,7 @@ function Indicacao({ a, barbeariaId, nomeBarbearia }: { a: DadosAssinatura; barb
     <section className="card pilha">
       <h2 style={{ margin: 0 }}>Indique e ganhe 🎁</h2>
       <small className="suave">
-        Cada barbearia que assinar pelo seu link (ou com o seu código) e pagar o 1º mês te dá <strong>1 mês grátis</strong>.
+        Cada barbearia que assinar pelo seu link (ou com o seu código) e pagar o 1º mês te dá <strong>1 mês grátis</strong> (até 3 meses).
       </small>
       <div className="link-publico">
         <span className="cresce">Código: <strong>{a.codigo_indicacao}</strong></span>
