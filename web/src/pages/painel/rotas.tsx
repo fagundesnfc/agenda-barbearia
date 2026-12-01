@@ -13,6 +13,7 @@ import { Clientes } from './Clientes';
 import { Financeiro } from './Financeiro';
 import { Comissoes } from './Comissoes';
 import { Mais } from './Mais';
+import { Assinatura } from './Assinatura';
 
 /** Rotas do painel (carregadas sob demanda a partir de App.tsx). */
 export function RotasPainel() {
@@ -33,6 +34,7 @@ export function RotasPainel() {
           <Route path="financeiro" element={<Financeiro />} />
           <Route path="comissoes" element={<Comissoes />} />
           <Route path="mais" element={<Mais />} />
+          <Route path="assinatura" element={<Assinatura />} />
           <Route path="*" element={<Navigate to="agenda" replace />} />
         </Route>
       </Routes>

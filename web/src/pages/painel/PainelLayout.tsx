@@ -2,15 +2,24 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBarbearia } from '../../contexts/BarbeariaContext';
 import { Carregando } from '../../components/ui';
+import { useAssinatura } from '../../lib/consultas';
+import { situacaoAssinatura } from '../../lib/assinatura';
 
 export function PainelLayout() {
   const { usuario, sair } = useAuth();
   const { carregando, vinculos, barbearia, ehDono, meuProfissionalId, trocar } = useBarbearia();
   const local = useLocation();
   const criando = local.pathname.endsWith('/nova-barbearia');
+  const naAssinatura = local.pathname.endsWith('/assinatura');
+  const assinatura = useAssinatura(barbearia?.id);
+  const situacao = situacaoAssinatura(assinatura.data);
 
   if (carregando) return <Carregando />;
   if (!barbearia && !criando) return <Navigate to="/painel/nova-barbearia" replace />;
+  // assinatura vencida: painel pausado, só a tela de Assinatura fica aberta
+  if (barbearia && !criando && !naAssinatura && situacao.bloqueada) {
+    return <Navigate to="/painel/assinatura" replace />;
+  }
 
   const itens = itensDoMenu(ehDono, meuProfissionalId);
   const temMais = itens.some((i) => !i.principal);
@@ -72,6 +81,15 @@ export function PainelLayout() {
       )}
 
       <main className="container container-largo">
+        {ehDono && situacao.avisar && !naAssinatura && (
+          <div className="alerta alerta-aviso linha-entre" style={{ marginBottom: 12 }}>
+            <span>
+              {assinatura.data?.status === 'atrasada' ? 'Mensalidade em atraso. ' : 'Assinatura pendente. '}
+              Painel liberado por mais {situacao.diasRestantes} dia{situacao.diasRestantes === 1 ? '' : 's'}.
+            </span>
+            <NavLink to="/painel/assinatura" className="btn btn-pequeno">Pagar</NavLink>
+          </div>
+        )}
         <Outlet />
       </main>
     </div>
@@ -97,6 +115,7 @@ export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): 
       { para: 'servicos', icone: '✂️', rotulo: 'Serviços', principal: false },
       { para: 'equipe', icone: '👥', rotulo: 'Equipe', principal: false },
       { para: 'configuracoes', icone: '⚙️', rotulo: 'Ajustes', principal: false },
+      { para: 'assinatura', icone: '💳', rotulo: 'Assinatura', principal: false },
     ];
   }
   return [

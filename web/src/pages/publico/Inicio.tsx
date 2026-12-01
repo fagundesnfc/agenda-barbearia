@@ -1,8 +1,14 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { moeda } from '../../lib/formato';
+import { PRECO_MENSAL_CENTAVOS, PRECO_PRIMEIRO_MES_CENTAVOS, guardarIndicacaoDaUrl } from '../../lib/assinatura';
 
 export function Inicio() {
   const { usuario } = useAuth();
+  const local = useLocation();
+  // link de indicação (?indicacao=ABC123): guarda o código para usar na assinatura
+  const [indicacao] = useState(() => guardarIndicacaoDaUrl(local.search));
   return (
     <>
       <header className="capa">
@@ -16,7 +22,16 @@ export function Inicio() {
         </div>
       </header>
       <main className="container pilha">
+        {indicacao && (
+          <div className="alerta alerta-sucesso">
+            Você foi indicado por outra barbearia! 🎉 Cadastre-se e o código <strong>{indicacao}</strong> já vai preenchido na assinatura.
+          </div>
+        )}
         <div className="card pilha">
+          <div className="linha-entre">
+            <span><strong>{moeda(PRECO_PRIMEIRO_MES_CENTAVOS)}</strong> no 1º mês</span>
+            <small className="suave">depois {moeda(PRECO_MENSAL_CENTAVOS)}/mês</small>
+          </div>
           {usuario ? (
             <Link className="btn btn-primario btn-bloco" to="/painel">Abrir meu painel</Link>
           ) : (
@@ -36,6 +51,8 @@ export function Inicio() {
             <li>Vários profissionais, cada um com horário, almoço, folgas e serviços</li>
             <li>Agenda do dia atualizada em tempo real, sem risco de horário duplicado</li>
             <li>Equipe com acesso restrito: colaborador vê só a própria agenda</li>
+            <li>Clientes (CRM): quem sumiu, aniversariantes e histórico de cada um</li>
+            <li>Caixa, ticket médio e comissão de cada barbeiro calculada sozinha</li>
           </ul>
         </div>
       </main>

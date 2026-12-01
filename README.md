@@ -13,6 +13,7 @@ Sistema de agendamento e gestão para barbearias no modelo SaaS: várias barbear
 |---|---|---|
 | 1 | Banco + autenticação + cadastro de barbearia, profissionais e serviços + agendamento público + agenda | ✅ pronta |
 | 2 | CRM, financeiro e comissões | ✅ pronta |
+| Extra | Assinatura no Asaas (R$ 9,90 no 1º mês, depois R$ 49,90) e indicação com mês grátis | ✅ pronta |
 | 3 | WhatsApp (lembretes e reativação), pacotes e assinaturas | ⏳ |
 | 4 | Upsell e relatórios | ⏳ |
 
@@ -72,6 +73,14 @@ O isolamento é feito por RLS no banco, não só escondendo telas no front.
 
 No celular, a barra de baixo mostra Agenda, Clientes, Financeiro e Comissões. O resto fica em **Mais**.
 
+### Assinatura e indicação
+
+- Barbearia nova tem **7 dias** para configurar e pagar. Depois disso o painel pausa (só a tela *Assinatura* abre). A página de agendamento dos clientes continua no ar.
+- **1º mês:** cobrança avulsa de R$ 9,90 no Asaas, com Pix, cartão ou boleto. Quando ela é paga, o sistema cria sozinho a **mensalidade de R$ 49,90**, que vence 1 mês depois. O Asaas não permite mudar o valor de uma assinatura pela API, por isso o 1º mês é separado.
+- **Indicação:** cada barbearia tem um código e um link (`/?indicacao=CÓDIGO`). A indicada paga normalmente o 1º mês de R$ 9,90. Quando ela paga a **primeira mensalidade de R$ 49,90**, quem indicou ganha **1 mês grátis**: a próxima mensalidade dela é pulada no Asaas. O limite é de **3 meses grátis por barbearia**.
+- Barbearias que já existiam antes desta atualização ficam **isentas**. Para isentar outra: *Table Editor → assinaturas → status = `isenta`*.
+- Os preços cobrados ficam nos segredos das funções. Se mudar, ajuste também `web/src/lib/assinatura.ts`, que é o preço mostrado no site.
+
 ## Estrutura
 
 ```
@@ -119,6 +128,23 @@ web/                 app React (Vite)
 6. Em **Project Settings → API**, copie a *Project URL* e a chave *anon / publishable*.
 
 > A chave `anon` é pública por design (vai no JavaScript do site). Quem protege os dados é o RLS. **Nunca** coloque a chave `service_role` no front-end.
+
+## 1b. Ligar o pagamento (Asaas)
+
+1. Rode a migration `…000600_assinatura_indicacao.sql` no SQL Editor (**uma vez só**).
+2. No Asaas, em *Integrações → Chaves de API*, gere a chave. Para testar, use uma conta do **Sandbox** (sandbox.asaas.com).
+3. No Supabase, em **Edge Functions → Secrets**, crie:
+   - `ASAAS_API_KEY`: a chave do passo 2
+   - `ASAAS_AMBIENTE`: `sandbox` para testar ou `producao` para cobrar de verdade
+   - `ASAAS_WEBHOOK_TOKEN`: uma senha longa que você inventa (vai no passo 5)
+   - `PRECO_PRIMEIRO_MES`: `9.90` e `PRECO_MENSAL`: `49.90` (opcionais)
+4. Em **Edge Functions → Deploy a new function → Via Editor**, crie duas funções, colando o código:
+   - `assinar` ← `supabase/functions/assinar/index.ts`
+   - `asaas-webhook` ← `supabase/functions/asaas-webhook/index.ts`. Nesta, **desligue "Verify JWT"**, porque quem chama é o Asaas.
+5. No Asaas, em *Integrações → Webhooks → Adicionar*:
+   - URL: `https://SEU-PROJETO.supabase.co/functions/v1/asaas-webhook`
+   - Token de autenticação: o mesmo `ASAAS_WEBHOOK_TOKEN`
+   - Eventos: **Cobranças** (todos) e **Assinaturas** (todos). Deixe o webhook ativo, com fila ligada.
 
 ## 2. Rodar localmente
 
