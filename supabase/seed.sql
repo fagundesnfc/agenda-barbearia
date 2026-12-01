@@ -273,6 +273,9 @@ begin
   -- ---------------------------------------------------------------------------
   -- Fase 2: comissões, caixa e CRM
   -- ---------------------------------------------------------------------------
+  -- barbearia de demonstração não paga assinatura
+  update public.assinaturas set status = 'isenta', acesso_ate = 'infinity' where barbearia_id = v_barbearia;
+
   update public.profissionais set comissao_percentual = 0  where id = p_rafael; -- dono
   update public.profissionais set comissao_percentual = 50 where id = p_bruno;
   update public.profissionais set comissao_percentual = 45 where id = p_diego;

@@ -3,6 +3,7 @@ import { ou, supabase } from './supabase';
 import type {
   Bloqueio, ClienteResumo, Comissao, HorarioTrabalho, Lancamento, Profissional, ProfissionalServico, Servico,
 } from './tipos';
+import type { Assinatura } from './assinatura';
 
 export function useProfissionais(barbeariaId: string) {
   return useQuery({
@@ -117,5 +118,19 @@ export function useClientesResumo(barbeariaId: string) {
     queryKey: ['clientes_resumo', barbeariaId],
     queryFn: async () =>
       ou(await supabase.rpc('clientes_resumo', { p_barbearia: barbeariaId })) as ClienteResumo[],
+  });
+}
+
+// ---- Assinatura do sistema ----
+
+/** Assinatura da barbearia (toda a equipe enxerga, para saber se está liberada). */
+export function useAssinatura(barbeariaId: string | undefined) {
+  return useQuery({
+    queryKey: ['assinatura', barbeariaId],
+    enabled: Boolean(barbeariaId),
+    queryFn: async () =>
+      ou(
+        await supabase.from('assinaturas').select('*').eq('barbearia_id', barbeariaId!).maybeSingle(),
+      ) as Assinatura | null,
   });
 }
