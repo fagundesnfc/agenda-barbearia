@@ -77,9 +77,9 @@ $$;
 
 grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
 
--- Privilégios padrão iguais aos do Supabase (a proteção real é o RLS)
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- Projetos novos do Supabase NÃO dão privilégios de tabela automaticamente
+-- para anon/authenticated. A simulação faz o mesmo, para que os testes
+-- peguem migrations que esquecem os GRANTs (ver 20261201000400_permissoes.sql).
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
 -- Publicação do Realtime

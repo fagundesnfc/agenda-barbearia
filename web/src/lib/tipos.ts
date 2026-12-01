@@ -44,6 +44,8 @@ export interface Profissional {
   bio: string | null;
   ativo: boolean;
   ordem: number;
+  /** % padrão de comissão (0–100) */
+  comissao_percentual: number;
 }
 
 export interface Servico {
@@ -63,6 +65,8 @@ export interface ProfissionalServico {
   servico_id: string;
   preco_centavos: number | null;
   duracao_min: number | null;
+  /** % de comissão só deste serviço (null = usa o do profissional) */
+  comissao_percentual: number | null;
 }
 
 export interface HorarioTrabalho {
@@ -108,6 +112,78 @@ export interface ItemAgenda {
   observacoes: string | null;
   servicos: string | null;
   token_publico: string;
+  valor_cobrado_centavos: number | null;
+  forma_pagamento: FormaPagamento | null;
+}
+
+// ---- Fase 2: CRM, caixa e comissões ----
+
+export type FormaPagamento = 'dinheiro' | 'pix' | 'debito' | 'credito' | 'outro';
+
+export const FORMAS_PAGAMENTO: FormaPagamento[] = ['pix', 'dinheiro', 'debito', 'credito', 'outro'];
+
+export const ROTULO_FORMA: Record<FormaPagamento, string> = {
+  pix: 'Pix',
+  dinheiro: 'Dinheiro',
+  debito: 'Débito',
+  credito: 'Crédito',
+  outro: 'Outro',
+};
+
+export interface Lancamento {
+  id: string;
+  barbearia_id: string;
+  tipo: 'entrada' | 'saida';
+  origem: 'manual' | 'atendimento' | 'comissao';
+  categoria: string;
+  descricao: string | null;
+  valor_centavos: number;
+  forma_pagamento: FormaPagamento | null;
+  data: string; // YYYY-MM-DD
+  agendamento_id: string | null;
+  profissional_id: string | null;
+  created_at: string;
+}
+
+export interface Comissao {
+  id: string;
+  barbearia_id: string;
+  agendamento_id: string;
+  profissional_id: string;
+  data: string; // YYYY-MM-DD
+  base_centavos: number;
+  valor_centavos: number;
+  pagamento_id: string | null;
+}
+
+/** Linha retornada pela RPC clientes_resumo */
+export interface ClienteResumo {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  email: string | null;
+  data_nascimento: string | null;
+  observacoes: string | null;
+  optout_marketing: boolean;
+  created_at: string;
+  visitas: number;
+  faltas: number;
+  total_gasto_centavos: number;
+  primeira_visita: string | null;
+  ultima_visita: string | null;
+  proximo_agendamento: string | null;
+}
+
+/** Linha retornada pela RPC historico_cliente */
+export interface ItemHistorico {
+  id: string;
+  profissional_id: string;
+  inicio: string;
+  fim: string;
+  status: StatusAgendamento;
+  valor_centavos: number;
+  forma_pagamento: FormaPagamento | null;
+  servicos: string | null;
 }
 
 // ---- Página pública ----

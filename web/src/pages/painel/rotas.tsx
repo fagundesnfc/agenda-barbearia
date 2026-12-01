@@ -9,6 +9,10 @@ import { Servicos } from './Servicos';
 import { Equipe } from './Equipe';
 import { Configuracoes } from './Configuracoes';
 import { MinhasFolgas } from './MinhasFolgas';
+import { Clientes } from './Clientes';
+import { Financeiro } from './Financeiro';
+import { Comissoes } from './Comissoes';
+import { Mais } from './Mais';
 
 /** Rotas do painel (carregadas sob demanda a partir de App.tsx). */
 export function RotasPainel() {
@@ -25,6 +29,10 @@ export function RotasPainel() {
           <Route path="servicos" element={<Servicos />} />
           <Route path="equipe" element={<Equipe />} />
           <Route path="configuracoes" element={<Configuracoes />} />
+          <Route path="clientes" element={<Clientes />} />
+          <Route path="financeiro" element={<Financeiro />} />
+          <Route path="comissoes" element={<Comissoes />} />
+          <Route path="mais" element={<Mais />} />
           <Route path="*" element={<Navigate to="agenda" replace />} />
         </Route>
       </Routes>

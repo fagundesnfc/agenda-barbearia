@@ -12,7 +12,7 @@ Sistema de agendamento e gestão para barbearias no modelo SaaS: várias barbear
 | Fase | Conteúdo | Status |
 |---|---|---|
 | 1 | Banco + autenticação + cadastro de barbearia, profissionais e serviços + agendamento público + agenda | ✅ pronta |
-| 2 | CRM, financeiro e comissões | ⏳ |
+| 2 | CRM, financeiro e comissões | ✅ pronta |
 | 3 | WhatsApp (lembretes e reativação), pacotes e assinaturas | ⏳ |
 | 4 | Upsell e relatórios | ⏳ |
 
@@ -45,6 +45,33 @@ O isolamento é feito por RLS no banco, não só escondendo telas no front.
 
 ---
 
+### O que a Fase 2 entrega
+
+**Fechamento do atendimento:** ao tocar em *Atendido* na agenda, informa-se o valor pago (com desconto ou cortesia, se houver) e a forma de pagamento (Pix, dinheiro, débito, crédito). O banco lança a entrada no caixa e calcula a comissão na hora. *Desfazer* remove os dois, e *Corrigir pagamento* ajusta valor e forma.
+
+**Clientes (CRM)** (`/painel/clientes`):
+- Lista com busca por nome ou WhatsApp, número de visitas, total gasto, última visita e próximo horário.
+- Filtros: **Sumidos** (sem voltar há 30/45/60/90 dias e sem horário marcado), **Aniversariantes do mês** e **Novos**.
+- Ficha do cliente com histórico, ticket médio, faltas, observações e data de nascimento.
+- Botão de WhatsApp com mensagem pronta de "sentimos sua falta" ou de aniversário, respeitando quem não quer promoções.
+- O colaborador vê só os clientes que ele atende.
+
+**Financeiro** (`/painel/financeiro`, só o dono):
+- Mês a mês: entradas, saídas, saldo, ticket médio e número de atendimentos.
+- Gráficos de entradas por forma de pagamento, atendimentos por profissional e saídas por categoria.
+- Lançamentos manuais (aluguel, produtos, venda de produto etc.).
+- Entradas de atendimento só mudam pela agenda, então o caixa sempre bate com os atendimentos.
+
+**Comissões** (`/painel/comissoes`):
+- % padrão por profissional, com % opcional por serviço (em *Profissionais*).
+- Calculada sobre o valor pago: desconto reduz a comissão.
+- Períodos rápidos (esta semana, semana passada, este mês, mês passado) ou datas livres.
+- O dono registra o pagamento, que vira uma saída no caixa. Para estornar, basta apagar essa saída no Financeiro.
+- Comissão já paga impede desfazer o atendimento, para não gerar diferença.
+- O colaborador vê só as próprias comissões, em *Minhas comissões*.
+
+No celular, a barra de baixo mostra Agenda, Clientes, Financeiro e Comissões. O resto fica em **Mais**.
+
 ## Estrutura
 
 ```
@@ -66,6 +93,7 @@ web/                 app React (Vite)
 1. Crie um projeto em [supabase.com](https://supabase.com) (plano Free). Na região, escolha **South America (São Paulo)**.
 2. Aplique as migrations, **em ordem**, por um destes caminhos:
    - **SQL Editor (mais simples):** abra cada arquivo de `supabase/migrations/` em ordem de nome, cole e clique em *Run*.
+   - **Atualizando um projeto que já roda a Fase 1?** Rode só os arquivos novos, na ordem: `…000400_permissoes.sql` (pode repetir sem problema) e `…000500_fase2_crm_financeiro.sql` (**uma vez só**).
    - **Supabase CLI:**
 
      ```bash
