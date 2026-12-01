@@ -142,7 +142,7 @@ function Pagar({ a, nomeBarbearia, aoAtualizar }: { a: DadosAssinatura; nomeBarb
             </Campo>
           </div>
           {!a.indicada_por && (
-            <Campo rotulo="Código de indicação (opcional)" dica="Foi indicado por outra barbearia? Ela ganha 1 mês grátis.">
+            <Campo rotulo="Código de indicação (opcional)" dica="Foi indicado por outra barbearia? Informe o código dela.">
               <input value={codigo} onChange={(e) => setCodigo(normalizarCodigo(e.target.value))} placeholder="Ex.: A1B2C3" />
             </Campo>
           )}
@@ -220,7 +220,8 @@ function Indicacao({ a, barbeariaId, nomeBarbearia }: { a: DadosAssinatura; barb
     <section className="card pilha">
       <h2 style={{ margin: 0 }}>Indique e ganhe 🎁</h2>
       <small className="suave">
-        Cada barbearia que assinar pelo seu link (ou com o seu código) e pagar o 1º mês te dá <strong>1 mês grátis</strong> (até 3 meses).
+        Cada barbearia que assinar pelo seu link (ou com o seu código) te dá <strong>1 mês grátis</strong> quando
+        pagar a primeira mensalidade de {moeda(PRECO_MENSAL_CENTAVOS)}. Até 3 meses grátis.
       </small>
       <div className="link-publico">
         <span className="cresce">Código: <strong>{a.codigo_indicacao}</strong></span>

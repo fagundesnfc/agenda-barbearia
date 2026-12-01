@@ -10,8 +10,9 @@
 --     assinatura pela API, por isso o 1º mês é uma cobrança separada.)
 --     Quem chama o Asaas são as Edge Functions (supabase/functions);
 --     a chave do Asaas nunca vai para o navegador.
---   * Indicação: cada barbearia tem um código. Quando a indicada paga a
---     primeira mensalidade, quem indicou ganha 1 mês grátis (no máximo 3
+--   * Indicação: cada barbearia tem um código. A indicada paga o 1º mês de
+--     entrada normalmente; quando ela paga a primeira MENSALIDADE (preço
+--     cheio), quem indicou ganha 1 mês grátis (no máximo 3
 --     meses grátis por barbearia; depois disso a indicação conta, mas não
 --     dá mais meses).
 --   * Barbearias que já existiam (testes do dono do sistema) ficam isentas.
@@ -181,8 +182,10 @@ begin
                                + make_interval(months => 1 + v_ass.meses_gratis_pendentes))::date));
     end if;
 
-    -- indicação: quem indicou ganha 1 mês grátis (uma vez por indicada)
-    if v_ass.primeiro_pagamento_em is null
+    -- indicação: quem indicou ganha 1 mês grátis quando a indicada paga a
+    -- primeira MENSALIDADE (preço cheio), não o 1º mês de entrada.
+    -- Uma vez por indicada.
+    if v_pay ->> 'subscription' is not null
        and v_ass.indicada_por is not null and not v_ass.indicacao_recompensada then
       update public.assinaturas set indicacao_recompensada = true where barbearia_id = v_ass.barbearia_id;
 
@@ -246,7 +249,7 @@ begin
          asaas_subscription_id = coalesce(p_subscription, asaas_subscription_id),
          primeira_cobranca_id = coalesce(p_primeira_cobranca, primeira_cobranca_id),
          status = case when p_subscription is not null and status = 'cancelada' then 'pendente' else status end,
-         -- indicação só vale antes do primeiro pagamento
+         -- o código só pode ser informado antes do primeiro pagamento
          indicada_por = case when primeiro_pagamento_em is null and indicada_por is null
                              then v_indicador else indicada_por end
    where barbearia_id = p_barbearia;

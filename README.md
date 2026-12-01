@@ -77,7 +77,7 @@ No celular, a barra de baixo mostra Agenda, Clientes, Financeiro e Comissões. O
 
 - Barbearia nova tem **7 dias** para configurar e pagar. Depois disso o painel pausa (só a tela *Assinatura* abre). A página de agendamento dos clientes continua no ar.
 - **1º mês:** cobrança avulsa de R$ 9,90 no Asaas, com Pix, cartão ou boleto. Quando ela é paga, o sistema cria sozinho a **mensalidade de R$ 49,90**, que vence 1 mês depois. O Asaas não permite mudar o valor de uma assinatura pela API, por isso o 1º mês é separado.
-- **Indicação:** cada barbearia tem um código e um link (`/?indicacao=CÓDIGO`). Quando a indicada paga o 1º mês, quem indicou ganha **1 mês grátis**: a próxima mensalidade dela é pulada no Asaas. O limite é de **3 meses grátis por barbearia**.
+- **Indicação:** cada barbearia tem um código e um link (`/?indicacao=CÓDIGO`). A indicada paga normalmente o 1º mês de R$ 9,90. Quando ela paga a **primeira mensalidade de R$ 49,90**, quem indicou ganha **1 mês grátis**: a próxima mensalidade dela é pulada no Asaas. O limite é de **3 meses grátis por barbearia**.
 - Barbearias que já existiam antes desta atualização ficam **isentas**. Para isentar outra: *Table Editor → assinaturas → status = `isenta`*.
 - Os preços cobrados ficam nos segredos das funções. Se mudar, ajuste também `web/src/lib/assinatura.ts`, que é o preço mostrado no site.
 

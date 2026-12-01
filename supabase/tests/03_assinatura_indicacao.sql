@@ -102,7 +102,7 @@ select teste.ok(
   (select status = 'atrasada' and acesso_ate < now() from public.assinaturas where barbearia_id = current_setting('teste.b2')::uuid),
   'cobrança vencida: atrasada e bloqueada');
 
--- indicada paga: libera, pede mensalidade e premia o indicador
+-- indicada paga o 1º mês (entrada): libera e pede mensalidade, mas ainda NÃO premia
 select set_config('teste.antes', (select acesso_ate::text from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid), true);
 select set_config('teste.r', public.asaas_processar_evento(
   teste.evento('evt_3', 'PAYMENT_RECEIVED', 'pay_2', null, 9.90, current_date - 2))::text, true);
@@ -112,12 +112,10 @@ select teste.ok(
   'pagamento libera o painel por 1 mês');
 select teste.ok(current_setting('teste.r')::jsonb -> 'criar_assinatura' ->> 'customer' = 'cus_2',
   'indicada também ganha a mensalidade');
-select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' = 'sub_1',
-  'indicador com mensalidade: adiar 1 cobrança no Asaas');
-select teste.ok(
-  (select acesso_ate > current_setting('teste.antes')::timestamptz + interval '27 days' and meses_gratis_ganhos = 1
-   from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid),
-  'indicador ganha +1 mês de acesso');
+select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' is null
+  and (select meses_gratis_ganhos = 0 and acesso_ate = current_setting('teste.antes')::timestamptz
+       from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid),
+  'pagar só a entrada de R$ 9,90 não dá mês grátis ao indicador');
 select public.asaas_vincular(current_setting('teste.b2')::uuid, null, 'sub_2');
 
 -- reenvio do mesmo evento e cartão (CONFIRMED depois RECEIVED) não duplicam
@@ -126,18 +124,29 @@ select teste.ok(public.asaas_processar_evento(
   'evento repetido é ignorado');
 select set_config('teste.r', public.asaas_processar_evento(
   teste.evento('evt_4', 'PAYMENT_CONFIRMED', 'pay_2', null, 9.90, current_date - 2))::text, true);
-select teste.ok(current_setting('teste.r')::jsonb ->> 'resultado' = 'pagamento já registrado'
-  and (select meses_gratis_ganhos = 1 from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid),
-  'mesmo pagamento não premia duas vezes');
+select teste.ok(current_setting('teste.r')::jsonb ->> 'resultado' = 'pagamento já registrado',
+  'pagamento por cartão (CONFIRMED + RECEIVED) conta uma vez só');
 
--- mensalidade (preço cheio) não repete as ações do 1º mês
+-- 1ª mensalidade (preço cheio): agora sim premia o indicador
 select set_config('teste.r', public.asaas_processar_evento(
   teste.evento('evt_5', 'PAYMENT_RECEIVED', 'pay_3', 'sub_2', 49.90, current_date + 28))::text, true);
 select teste.ok(current_setting('teste.r')::jsonb ? 'criar_assinatura' = false
-  and current_setting('teste.r')::jsonb ? 'ganhou_mes_gratis' = false
   and (select acesso_ate > now() + interval '55 days' from public.assinaturas where barbearia_id = current_setting('teste.b2')::uuid),
-  'mensalidade paga estende o acesso sem repetir ações');
-select teste.ok((select count(*) = 2 from public.pagamentos_assinatura where barbearia_id = current_setting('teste.b2')::uuid),
+  'mensalidade paga estende o acesso sem criar outra assinatura');
+select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' = 'sub_1',
+  '1ª mensalidade da indicada: indicador pula 1 cobrança no Asaas');
+select teste.ok(
+  (select acesso_ate > current_setting('teste.antes')::timestamptz + interval '27 days' and meses_gratis_ganhos = 1
+   from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid),
+  'indicador ganha +1 mês de acesso');
+
+-- 2ª mensalidade não premia de novo
+select set_config('teste.r', public.asaas_processar_evento(
+  teste.evento('evt_5b', 'PAYMENT_RECEIVED', 'pay_3b', 'sub_2', 49.90, current_date + 58))::text, true);
+select teste.ok(current_setting('teste.r')::jsonb ? 'ganhou_mes_gratis' = false
+  and (select meses_gratis_ganhos = 1 from public.assinaturas where barbearia_id = current_setting('teste.b1')::uuid),
+  'a mesma indicada não premia duas vezes');
+select teste.ok((select count(*) = 3 from public.pagamentos_assinatura where barbearia_id = current_setting('teste.b2')::uuid),
   'histórico de cobranças guardado');
 
 -- cancelamento
@@ -164,8 +173,10 @@ reset role;
 set local role service_role;
 select public.asaas_vincular(current_setting('teste.b4')::uuid, 'cus_4', null, 'pay_4',
   (select codigo_indicacao from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid));
+select public.asaas_processar_evento(teste.evento('evt_8', 'PAYMENT_RECEIVED', 'pay_4', null, 9.90, current_date));
+select public.asaas_vincular(current_setting('teste.b4')::uuid, null, 'sub_4');
 select set_config('teste.r', public.asaas_processar_evento(
-  teste.evento('evt_8', 'PAYMENT_RECEIVED', 'pay_4', null, 9.90, current_date))::text, true);
+  teste.evento('evt_8b', 'PAYMENT_RECEIVED', 'pay_7', 'sub_4', 49.90, current_date + 30))::text, true);
 select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' is null
   and (select meses_gratis_pendentes = 1 from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid),
   'indicador sem mensalidade guarda o mês grátis');
@@ -179,12 +190,11 @@ select teste.ok(
 
 -- teto: com 3 meses grátis já ganhos, nova indicação não dá mais
 update public.assinaturas set meses_gratis_ganhos = 3 where barbearia_id = current_setting('teste.b3')::uuid;
-update public.assinaturas set indicada_por = current_setting('teste.b3')::uuid, indicacao_recompensada = false,
-       primeiro_pagamento_em = null, primeira_cobranca_id = 'pay_6'
+update public.assinaturas set indicada_por = current_setting('teste.b3')::uuid, indicacao_recompensada = false
  where barbearia_id = current_setting('teste.b1')::uuid;
 select set_config('teste.antes', (select acesso_ate::text from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid), true);
 select set_config('teste.r', public.asaas_processar_evento(
-  teste.evento('evt_10', 'PAYMENT_RECEIVED', 'pay_6', null, 9.90, current_date))::text, true);
+  teste.evento('evt_10', 'PAYMENT_RECEIVED', 'pay_6', 'sub_1', 49.90, current_date + 30))::text, true);
 select teste.ok(current_setting('teste.r')::jsonb ->> 'ganhou_mes_gratis' is null
   and (select meses_gratis_ganhos = 3 and acesso_ate = current_setting('teste.antes')::timestamptz
        from public.assinaturas where barbearia_id = current_setting('teste.b3')::uuid),
