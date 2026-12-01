@@ -6,6 +6,7 @@ import { mensagemErro, supabase } from '../../lib/supabase';
 import { useHorarios, useProfissionais, useProfissionalServicos, useServicos } from '../../lib/consultas';
 import { centavosParaCampo, duracao, lerMoeda, moeda } from '../../lib/formato';
 import { NOMES_DIAS } from '../../lib/tz';
+import { lerPercentual, percentual } from '../../lib/financeiro';
 import type { Profissional } from '../../lib/tipos';
 import { Bloqueios } from '../../components/Bloqueios';
 import { Campo, Carregando, Erro, Vazio } from '../../components/ui';
@@ -62,15 +63,21 @@ function Dados({ p }: { p: Profissional }) {
   const [foto, setFoto] = useState(p.foto_url ?? '');
   const [ativo, setAtivo] = useState(p.ativo);
   const [ordem, setOrdem] = useState(p.ordem);
+  const [comissao, setComissao] = useState(String(Number(p.comissao_percentual ?? 0)).replace('.', ','));
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
   const salvar = async () => {
     setErro(null);
     setOk(false);
+    const pct = lerPercentual(comissao);
+    if (pct == null) return setErro('Comissão inválida. Use um número de 0 a 100, ex.: 50 ou 37,5.');
     const { error } = await supabase
       .from('profissionais')
-      .update({ nome: nome.trim(), bio: bio.trim() || null, foto_url: foto.trim() || null, ativo, ordem })
+      .update({
+        nome: nome.trim(), bio: bio.trim() || null, foto_url: foto.trim() || null, ativo, ordem,
+        comissao_percentual: pct,
+      })
       .eq('id', p.id);
     if (error) return setErro(mensagemErro(error));
     setOk(true);
@@ -87,6 +94,9 @@ function Dados({ p }: { p: Profissional }) {
         <input value={foto} onChange={(e) => setFoto(e.target.value)} inputMode="url" />
       </Campo>
       <Campo rotulo="Ordem de exibição"><input type="number" value={ordem} onChange={(e) => setOrdem(Number(e.target.value))} /></Campo>
+      <Campo rotulo="Comissão (%)" dica="Sobre o valor pago pelo cliente. Dá para usar um % diferente por serviço logo abaixo. Dono que não tira comissão: 0.">
+        <input inputMode="decimal" value={comissao} onChange={(e) => setComissao(e.target.value)} placeholder="50" />
+      </Campo>
       <label className="check">
         <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
         Ativo (aparece para agendamento)
@@ -102,17 +112,18 @@ function ServicosDoProfissional({ p }: { p: Profissional }) {
   const servicos = useServicos(p.barbearia_id);
   const vinculos = useProfissionalServicos(p.barbearia_id);
   // servico_id → { preço, duração } (campos de texto; vazio = usa o padrão do serviço)
-  const [marcados, setMarcados] = useState<Record<string, { preco: string; dur: string }>>({});
+  const [marcados, setMarcados] = useState<Record<string, { preco: string; dur: string; pct: string }>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
   useEffect(() => {
     if (!vinculos.data) return;
-    const m: Record<string, { preco: string; dur: string }> = {};
+    const m: Record<string, { preco: string; dur: string; pct: string }> = {};
     for (const v of vinculos.data.filter((v) => v.profissional_id === p.id)) {
       m[v.servico_id] = {
         preco: v.preco_centavos != null ? centavosParaCampo(v.preco_centavos) : '',
         dur: v.duracao_min != null ? String(v.duracao_min) : '',
+        pct: v.comissao_percentual != null ? String(Number(v.comissao_percentual)).replace('.', ',') : '',
       };
     }
     setMarcados(m);
@@ -127,7 +138,12 @@ function ServicosDoProfissional({ p }: { p: Profissional }) {
       if (v.preco.trim() && preco == null) return setErro('Preço inválido.');
       const dur = v.dur.trim() ? Number(v.dur) : null;
       if (dur != null && (!Number.isInteger(dur) || dur < 5)) return setErro('Duração inválida (mínimo 5 min).');
-      linhas.push({ barbearia_id: p.barbearia_id, profissional_id: p.id, servico_id, preco_centavos: preco, duracao_min: dur });
+      const pct = v.pct.trim() ? lerPercentual(v.pct) : null;
+      if (v.pct.trim() && pct == null) return setErro('Comissão inválida (0 a 100).');
+      linhas.push({
+        barbearia_id: p.barbearia_id, profissional_id: p.id, servico_id,
+        preco_centavos: preco, duracao_min: dur, comissao_percentual: pct,
+      });
     }
     const ids = linhas.map((l) => l.servico_id);
     let resp = await supabase.from('profissional_servicos').delete().eq('profissional_id', p.id)
@@ -145,7 +161,10 @@ function ServicosDoProfissional({ p }: { p: Profissional }) {
 
   return (
     <>
-      <small className="suave">Deixe preço/duração em branco para usar o padrão do serviço.</small>
+      <small className="suave">
+        Deixe preço, duração ou comissão em branco para usar o padrão
+        (serviço: preço e duração; profissional: comissão de {percentual(p.comissao_percentual)}).
+      </small>
       {servicos.data.map((s) => {
         const m = marcados[s.id];
         return (
@@ -157,7 +176,7 @@ function ServicosDoProfissional({ p }: { p: Profissional }) {
                 onChange={(e) =>
                   setMarcados((x) => {
                     const n = { ...x };
-                    if (e.target.checked) n[s.id] = { preco: '', dur: '' };
+                    if (e.target.checked) n[s.id] = { preco: '', dur: '', pct: '' };
                     else delete n[s.id];
                     return n;
                   })
@@ -170,18 +189,27 @@ function ServicosDoProfissional({ p }: { p: Profissional }) {
               </span>
             </label>
             {m && (
-              <div className="grade-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grade-2" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
                 <input
+                  aria-label={`Preço de ${s.nome}`}
                   placeholder={`Preço (${centavosParaCampo(s.preco_centavos)})`}
                   value={m.preco}
                   inputMode="decimal"
                   onChange={(e) => setMarcados((x) => ({ ...x, [s.id]: { ...m, preco: e.target.value } }))}
                 />
                 <input
+                  aria-label={`Duração de ${s.nome}`}
                   placeholder={`Minutos (${s.duracao_min})`}
                   value={m.dur}
                   inputMode="numeric"
                   onChange={(e) => setMarcados((x) => ({ ...x, [s.id]: { ...m, dur: e.target.value.replace(/\D/g, '') } }))}
+                />
+                <input
+                  aria-label={`Comissão de ${s.nome}`}
+                  placeholder={`Comissão (${percentual(p.comissao_percentual)})`}
+                  value={m.pct}
+                  inputMode="decimal"
+                  onChange={(e) => setMarcados((x) => ({ ...x, [s.id]: { ...m, pct: e.target.value } }))}
                 />
               </div>
             )}

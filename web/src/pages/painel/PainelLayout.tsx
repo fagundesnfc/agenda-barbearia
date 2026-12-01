@@ -12,18 +12,8 @@ export function PainelLayout() {
   if (carregando) return <Carregando />;
   if (!barbearia && !criando) return <Navigate to="/painel/nova-barbearia" replace />;
 
-  const itens = ehDono
-    ? [
-        { para: 'agenda', icone: '📅', rotulo: 'Agenda' },
-        { para: 'profissionais', icone: '💈', rotulo: 'Profissionais' },
-        { para: 'servicos', icone: '✂️', rotulo: 'Serviços' },
-        { para: 'equipe', icone: '👥', rotulo: 'Equipe' },
-        { para: 'configuracoes', icone: '⚙️', rotulo: 'Ajustes' },
-      ]
-    : [
-        { para: 'agenda', icone: '📅', rotulo: 'Minha agenda' },
-        ...(meuProfissionalId ? [{ para: 'folgas', icone: '🏖️', rotulo: 'Folgas' }] : []),
-      ];
+  const itens = itensDoMenu(ehDono, meuProfissionalId);
+  const temMais = itens.some((i) => !i.principal);
 
   return (
     <div className="painel">
@@ -67,11 +57,17 @@ export function PainelLayout() {
       {barbearia && (
         <nav className="nav-inferior" aria-label="Menu">
           {itens.map((i) => (
-            <NavLink key={i.para} to={`/painel/${i.para}`}>
+            <NavLink key={i.para} to={`/painel/${i.para}`} className={i.principal ? undefined : 'so-desktop'}>
               <span className="icone" aria-hidden="true">{i.icone}</span>
               {i.rotulo}
             </NavLink>
           ))}
+          {temMais && (
+            <NavLink to="/painel/mais" className="so-mobile">
+              <span className="icone" aria-hidden="true">☰</span>
+              Mais
+            </NavLink>
+          )}
         </nav>
       )}
 
@@ -80,6 +76,39 @@ export function PainelLayout() {
       </main>
     </div>
   );
+}
+
+export interface ItemMenu {
+  para: string;
+  icone: string;
+  rotulo: string;
+  /** aparece na barra de baixo do celular; os outros ficam em "Mais" */
+  principal: boolean;
+}
+
+export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): ItemMenu[] {
+  if (ehDono) {
+    return [
+      { para: 'agenda', icone: '📅', rotulo: 'Agenda', principal: true },
+      { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
+      { para: 'financeiro', icone: '💰', rotulo: 'Financeiro', principal: true },
+      { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: true },
+      { para: 'profissionais', icone: '💈', rotulo: 'Profissionais', principal: false },
+      { para: 'servicos', icone: '✂️', rotulo: 'Serviços', principal: false },
+      { para: 'equipe', icone: '👥', rotulo: 'Equipe', principal: false },
+      { para: 'configuracoes', icone: '⚙️', rotulo: 'Ajustes', principal: false },
+    ];
+  }
+  return [
+    { para: 'agenda', icone: '📅', rotulo: 'Minha agenda', principal: true },
+    { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
+    ...(meuProfissionalId
+      ? [
+          { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: true },
+          { para: 'folgas', icone: '🏖️', rotulo: 'Folgas', principal: true },
+        ]
+      : []),
+  ];
 }
 
 /** Bloqueia páginas exclusivas do dono. */

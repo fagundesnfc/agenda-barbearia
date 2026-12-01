@@ -270,6 +270,55 @@ begin
     end loop;
   end loop;
 
+  -- ---------------------------------------------------------------------------
+  -- Fase 2: comissões, caixa e CRM
+  -- ---------------------------------------------------------------------------
+  update public.profissionais set comissao_percentual = 0  where id = p_rafael; -- dono
+  update public.profissionais set comissao_percentual = 50 where id = p_bruno;
+  update public.profissionais set comissao_percentual = 45 where id = p_diego;
+  -- platinado dá mais trabalho e usa mais produto: comissão menor
+  update public.profissional_servicos set comissao_percentual = 35
+  where profissional_id = p_diego and servico_id = s_platinado;
+
+  -- forma de pagamento dos atendimentos passados (o trigger lança caixa e comissão)
+  update public.agendamentos
+     set forma_pagamento = (array['pix', 'pix', 'pix', 'credito', 'debito', 'dinheiro'])[1 + floor(random() * 6)::int]
+   where barbearia_id = v_barbearia and status = 'concluido';
+
+  -- aniversários de parte dos clientes
+  update public.clientes
+     set data_nascimento = date '1975-01-01' + floor(random() * 365 * 30)::int
+   where barbearia_id = v_barbearia and random() < 0.7;
+
+  declare
+    v_mes date;
+  begin
+    for v_mes in
+      select m::date from generate_series(date_trunc('month', v_hoje - 90), date_trunc('month', v_hoje), interval '1 month') m
+    loop
+      -- comissões já pagas até o mês retrasado (o mês passado e o atual ficam em aberto)
+      if v_mes < date_trunc('month', v_hoje) - interval '1 month' then
+        perform app.registrar_pagamento_comissoes(v_barbearia, p, v_mes, (v_mes + interval '1 month' - interval '1 day')::date, 'pix', v_dono_user)
+        from unnest(array[p_bruno, p_diego]) p
+        where exists (select 1 from public.comissoes c
+                      where c.profissional_id = p and c.pagamento_id is null and c.valor_centavos > 0
+                        and c.data between v_mes and (v_mes + interval '1 month' - interval '1 day')::date);
+      end if;
+
+      -- despesas fixas e algumas vendas de produto
+      insert into public.lancamentos (barbearia_id, tipo, categoria, descricao, valor_centavos, forma_pagamento, data, criado_por)
+      select v_barbearia, x.tipo, x.categoria, x.descricao, x.valor, x.forma, least(v_mes + x.dia, v_hoje), v_dono_user
+      from (values
+        ('saida',   'Aluguel',         'Aluguel do salão',             250000, 'pix',      4),
+        ('saida',   'Contas',          'Energia e água',                38000, 'pix',      9),
+        ('saida',   'Produtos',        'Pomadas, lâminas e toalhas',    62000, 'credito', 12),
+        ('entrada', 'Venda de produto','Pomada modeladora (3 un.)',     13500, 'pix',     15),
+        ('entrada', 'Venda de produto','Óleo para barba (2 un.)',        9000, 'dinheiro',21)
+      ) as x(tipo, categoria, descricao, valor, forma, dia)
+      where v_mes + x.dia <= v_hoje;
+    end loop;
+  end;
+
   raise notice 'Seed concluído: % agendamentos, % clientes.',
     (select count(*) from public.agendamentos where barbearia_id = v_barbearia),
     (select count(*) from public.clientes where barbearia_id = v_barbearia);

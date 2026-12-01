@@ -325,3 +325,32 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-hei
 .centro-tela { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .caixa-auth { width: 100%; max-width: 400px; }
 .marca-app { font-size: 2.5rem; text-align: center; }
+
+/* ---------- Fase 2: menu "Mais", números, barras ---------- */
+.nav-inferior a.so-desktop { display: none; }
+@media (min-width: 900px) {
+  .nav-inferior a.so-desktop { display: flex; }
+  .nav-inferior a.so-mobile { display: none; }
+}
+
+/* botão que ocupa a linha inteira de uma lista */
+.botao-linha {
+  width: 100%; background: none; border: 0; font: inherit; color: inherit;
+  text-align: left; cursor: pointer;
+}
+
+.numeros { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.numero {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  background: var(--superficie-2); border-radius: var(--raio-sm); padding: 10px 12px;
+}
+.numero small { color: var(--texto-suave); font-size: 0.78rem; }
+.numero strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.valor-entrada { color: var(--sucesso); }
+.valor-saida { color: var(--perigo); }
+
+.barra-linha { display: flex; flex-direction: column; gap: 4px; }
+.barra { height: 8px; border-radius: 999px; background: var(--superficie-2); overflow: hidden; }
+.barra > span { display: block; height: 100%; border-radius: 999px; background: var(--primaria); }

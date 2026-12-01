@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { ou, supabase } from './supabase';
-import type { Bloqueio, HorarioTrabalho, Profissional, ProfissionalServico, Servico } from './tipos';
+import type {
+  Bloqueio, ClienteResumo, Comissao, HorarioTrabalho, Lancamento, Profissional, ProfissionalServico, Servico,
+} from './tipos';
 
 export function useProfissionais(barbeariaId: string) {
   return useQuery({
@@ -69,5 +71,51 @@ export function useBloqueios(barbeariaId: string, profissionalId: string | null)
       q = profissionalId ? q.eq('profissional_id', profissionalId) : q.is('profissional_id', null);
       return ou(await q) as Bloqueio[];
     },
+  });
+}
+
+// ---- Fase 2 ----
+
+/** Lançamentos do caixa entre duas datas (inclusive). Só o dono enxerga. */
+export function useLancamentos(barbeariaId: string, de: string, ate: string) {
+  return useQuery({
+    queryKey: ['lancamentos', barbeariaId, de, ate],
+    queryFn: async () =>
+      ou(
+        await supabase
+          .from('lancamentos')
+          .select('*')
+          .eq('barbearia_id', barbeariaId)
+          .gte('data', de)
+          .lte('data', ate)
+          .order('data', { ascending: false })
+          .order('created_at', { ascending: false }),
+      ) as Lancamento[],
+  });
+}
+
+/** Comissões entre duas datas. O colaborador recebe só as dele (RLS). */
+export function useComissoes(barbeariaId: string, de: string, ate: string) {
+  return useQuery({
+    queryKey: ['comissoes', barbeariaId, de, ate],
+    queryFn: async () =>
+      ou(
+        await supabase
+          .from('comissoes')
+          .select('*')
+          .eq('barbearia_id', barbeariaId)
+          .gte('data', de)
+          .lte('data', ate)
+          .order('data', { ascending: false }),
+      ) as Comissao[],
+  });
+}
+
+/** Resumo por cliente (visitas, total gasto, última visita). */
+export function useClientesResumo(barbeariaId: string) {
+  return useQuery({
+    queryKey: ['clientes_resumo', barbeariaId],
+    queryFn: async () =>
+      ou(await supabase.rpc('clientes_resumo', { p_barbearia: barbeariaId })) as ClienteResumo[],
   });
 }
