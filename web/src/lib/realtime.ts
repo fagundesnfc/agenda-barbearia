@@ -6,7 +6,7 @@ import { supabase } from './supabase';
  * e chama `aoMudar`. Usado para atualizar horários livres e a agenda na hora.
  */
 export function useMudancasRealtime(
-  tabela: 'ocupacao_publica' | 'agendamentos',
+  tabela: 'ocupacao_publica' | 'agendamentos' | 'fila',
   barbeariaId: string | undefined,
   aoMudar: () => void,
 ) {

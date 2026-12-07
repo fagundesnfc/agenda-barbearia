@@ -6,6 +6,7 @@ import { Carregando } from './components/ui';
 import { Inicio } from './pages/publico/Inicio';
 import { Agendar } from './pages/publico/Agendar';
 import { MeuAgendamento } from './pages/publico/MeuAgendamento';
+import { EntrarFila, MinhaVez } from './pages/publico/Fila';
 
 // O painel é carregado sob demanda: a página pública do cliente fica leve.
 const Entrar = lazy(() => import('./pages/auth/Entrar').then((m) => ({ default: m.Entrar })));
@@ -21,7 +22,9 @@ export function App() {
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/b/:slug" element={<Agendar />} />
+        <Route path="/b/:slug/fila" element={<EntrarFila />} />
         <Route path="/a/:token" element={<MeuAgendamento />} />
+        <Route path="/f/:token" element={<MinhaVez />} />
         <Route path="/entrar" element={<Entrar />} />
         <Route path="/redefinir-senha" element={<NovaSenha />} />
         <Route path="/convite/:token" element={<Convite />} />

@@ -3,11 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
 import { mensagemErro, supabase } from '../../lib/supabase';
-import { useHorarios, useProfissionais, useProfissionalServicos, useServicos } from '../../lib/consultas';
+import { useHorarios, usePortfolio, useProfissionais, useProfissionalServicos, useServicos } from '../../lib/consultas';
+import { apagarFoto } from '../../lib/fotos';
 import { centavosParaCampo, duracao, lerMoeda, moeda } from '../../lib/formato';
 import { NOMES_DIAS } from '../../lib/tz';
 import { lerPercentual, percentual } from '../../lib/financeiro';
-import type { Profissional } from '../../lib/tipos';
+import { ROTULO_MODO, type ModoAtendimento, type Profissional } from '../../lib/tipos';
+import { AdicionarFotos, CampoFoto, GradeFotos } from '../../components/Fotos';
 import { Bloqueios } from '../../components/Bloqueios';
 import { Campo, Carregando, Erro, Vazio } from '../../components/ui';
 import { SoDono } from './PainelLayout';
@@ -32,6 +34,8 @@ function Detalhe() {
       </Link>
       <h1>{p.nome}</h1>
       <Secao titulo="Dados"><Dados p={p} /></Secao>
+      <Secao titulo="Como atende"><ModoAtendimentoProf p={p} /></Secao>
+      <Secao titulo="Fotos dos trabalhos"><Portfolio p={p} /></Secao>
       <Secao titulo="Serviços que realiza"><ServicosDoProfissional p={p} /></Secao>
       <Secao titulo="Horário de trabalho"><EditorHorarios p={p} /></Secao>
       <Secao titulo="Folgas, férias e bloqueios">
@@ -60,7 +64,7 @@ function Dados({ p }: { p: Profissional }) {
   const qc = useQueryClient();
   const [nome, setNome] = useState(p.nome);
   const [bio, setBio] = useState(p.bio ?? '');
-  const [foto, setFoto] = useState(p.foto_url ?? '');
+  const [foto, setFoto] = useState<string | null>(p.foto_url);
   const [ativo, setAtivo] = useState(p.ativo);
   const [ordem, setOrdem] = useState(p.ordem);
   const [comissao, setComissao] = useState(String(Number(p.comissao_percentual ?? 0)).replace('.', ','));
@@ -75,7 +79,7 @@ function Dados({ p }: { p: Profissional }) {
     const { error } = await supabase
       .from('profissionais')
       .update({
-        nome: nome.trim(), bio: bio.trim() || null, foto_url: foto.trim() || null, ativo, ordem,
+        nome: nome.trim(), bio: bio.trim() || null, foto_url: foto, ativo, ordem,
         comissao_percentual: pct,
       })
       .eq('id', p.id);
@@ -90,9 +94,7 @@ function Dados({ p }: { p: Profissional }) {
       <Campo rotulo="Apresentação curta" dica="Aparece para o cliente na hora de escolher.">
         <input value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Ex.: especialista em degradê" />
       </Campo>
-      <Campo rotulo="Foto (URL)" dica="Link de uma imagem quadrada. Opcional.">
-        <input value={foto} onChange={(e) => setFoto(e.target.value)} inputMode="url" />
-      </Campo>
+      <CampoFoto barbeariaId={p.barbearia_id} pasta="equipe" url={foto} aoMudar={setFoto} formato="redondo" rotulo="Foto" />
       <Campo rotulo="Ordem de exibição"><input type="number" value={ordem} onChange={(e) => setOrdem(Number(e.target.value))} /></Campo>
       <Campo rotulo="Comissão (%)" dica="Sobre o valor pago pelo cliente. Dá para usar um % diferente por serviço logo abaixo. Dono que não tira comissão: 0.">
         <input inputMode="decimal" value={comissao} onChange={(e) => setComissao(e.target.value)} placeholder="50" />
@@ -306,5 +308,67 @@ function EditorHorarios({ p }: { p: Profissional }) {
       <Mensagem erro={erro} ok={ok} />
       <button className="btn btn-primario" onClick={salvar}>Salvar horários</button>
     </div>
+  );
+}
+
+function ModoAtendimentoProf({ p }: { p: Profissional }) {
+  const qc = useQueryClient();
+  const [erro, setErro] = useState<string | null>(null);
+  const mudar = async (modo: ModoAtendimento) => {
+    setErro(null);
+    const { error } = await supabase.rpc('definir_modo_atendimento', { p_profissional: p.id, p_modo: modo });
+    if (error) return setErro(mensagemErro(error));
+    qc.invalidateQueries({ queryKey: ['profissionais', p.barbearia_id] });
+  };
+  return (
+    <>
+      <div className="seletor-modo">
+        {(['agenda', 'ambos', 'fila'] as ModoAtendimento[]).map((m) => (
+          <button key={m} type="button" className="aba" aria-pressed={p.modo_atendimento === m} onClick={() => mudar(m)}>
+            {ROTULO_MODO[m]}
+          </button>
+        ))}
+      </div>
+      <small className="suave">
+        Ordem de chegada: o cliente entra na fila pelo link ou no balcão. O próprio profissional também pode mudar isso na tela Fila.
+      </small>
+      <Erro erro={erro} />
+    </>
+  );
+}
+
+function Portfolio({ p }: { p: Profissional }) {
+  const qc = useQueryClient();
+  const fotos = usePortfolio(p.barbearia_id, p.id);
+  const [erro, setErro] = useState<string | null>(null);
+  const recarregar = () => qc.invalidateQueries({ queryKey: ['portfolio', p.barbearia_id, p.id] });
+
+  return (
+    <>
+      <small className="suave">Cortes, barbas e acabamentos. Aparecem na página pública, no perfil do profissional.</small>
+      <GradeFotos
+        fotos={(fotos.data ?? []).map((f) => ({ id: f.id, url: f.url, legenda: f.legenda }))}
+        aoRemover={async (i) => {
+          const f = fotos.data![i];
+          if (!window.confirm('Remover esta foto?')) return;
+          const { error } = await supabase.from('portfolio_fotos').delete().eq('id', f.id);
+          if (error) return setErro(mensagemErro(error));
+          await apagarFoto(f.url).catch(() => undefined);
+          recarregar();
+        }}
+      />
+      <AdicionarFotos
+        barbeariaId={p.barbearia_id}
+        pasta="portfolio"
+        aoEnviar={async (urls) => {
+          const { error } = await supabase
+            .from('portfolio_fotos')
+            .insert(urls.map((url) => ({ barbearia_id: p.barbearia_id, profissional_id: p.id, url })));
+          if (error) setErro(mensagemErro(error));
+          recarregar();
+        }}
+      />
+      <Erro erro={erro} />
+    </>
   );
 }

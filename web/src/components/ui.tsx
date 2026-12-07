@@ -19,14 +19,14 @@ export function BadgeStatus({ status }: { status: StatusAgendamento }) {
   return <span className={`badge badge-${status}`}>{ROTULO_STATUS[status]}</span>;
 }
 
-export function Avatar({ nome, foto }: { nome: string; foto?: string | null }) {
+export function Avatar({ nome, foto, grande }: { nome: string; foto?: string | null; grande?: boolean }) {
   const iniciais = nome
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
     .join('');
-  return <span className="avatar">{foto ? <img src={foto} alt="" /> : iniciais}</span>;
+  return <span className={`avatar${grande ? ' avatar-grande' : ''}`}>{foto ? <img src={foto} alt="" /> : iniciais}</span>;
 }
 
 export function Modal({
@@ -96,4 +96,50 @@ export function Campo({ rotulo, dica, children }: { rotulo: string; dica?: strin
       {dica && <small className="suave">{dica}</small>}
     </label>
   );
+}
+
+/** Nota em estrelas (só leitura). Ex.: ★★★★☆ 4,3 */
+export function Estrelas({ nota, total, pequeno }: { nota: number | null | undefined; total?: number; pequeno?: boolean }) {
+  if (nota == null) return null;
+  const cheias = Math.round(nota);
+  return (
+    <span className={`estrelas${pequeno ? ' estrelas-pequenas' : ''}`} aria-label={`Nota ${nota.toFixed(1)} de 5`}>
+      <span aria-hidden="true">
+        {'★'.repeat(cheias)}
+        <span className="estrelas-vazias">{'★'.repeat(5 - cheias)}</span>
+      </span>
+      <strong>{nota.toFixed(1).replace('.', ',')}</strong>
+      {total != null && <small>({total})</small>}
+    </span>
+  );
+}
+
+/** Escolha de nota de 1 a 5 (botões grandes para toque) */
+export function EscolherNota({ valor, aoMudar }: { valor: number; aoMudar: (n: number) => void }) {
+  return (
+    <div className="escolher-nota" role="radiogroup" aria-label="Nota">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={valor === n}
+          aria-label={`${n} estrela${n > 1 ? 's' : ''}`}
+          className={n <= valor ? 'ativa' : ''}
+          onClick={() => aoMudar(n)}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * QR Code de um link (para imprimir na porta, no balcão…).
+ * Gerado pelo serviço público api.qrserver.com: o link do QR é público mesmo.
+ */
+export function QrCode({ texto, tamanho = 220 }: { texto: string; tamanho?: number }) {
+  const src = `https://api.qrserver.com/v1/create-qr-code/?size=${tamanho}x${tamanho}&margin=8&data=${encodeURIComponent(texto)}`;
+  return <img className="qr" src={src} width={tamanho} height={tamanho} alt="QR Code" loading="lazy" />;
 }
