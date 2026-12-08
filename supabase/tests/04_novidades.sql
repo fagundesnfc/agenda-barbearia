@@ -496,5 +496,24 @@ select teste.ok(public.barbearia_publica('navalha-de-ouro') -> 'sinal' = 'null':
                 'sem chave Pix, sem sinal');
 rollback;
 
+-- -----------------------------------------------------------------------------
+-- 8. Pix do profissional
+-- -----------------------------------------------------------------------------
+begin;
+select set_config('request.jwt.claims',
+  jsonb_build_object('sub', current_setting('teste.colab'), 'email', 'colaborador@demo.local', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.definir_pix_profissional('0b0b0b0b-0000-4000-8000-0000000000a2', '  bruno@pix.com ');
+select teste.ok((select pix_chave from public.profissionais where id = '0b0b0b0b-0000-4000-8000-0000000000a2') = 'bruno@pix.com',
+                'profissional cadastra o próprio Pix');
+do $$
+begin
+  perform public.definir_pix_profissional('0b0b0b0b-0000-4000-8000-0000000000a3', 'outro@pix.com');
+  raise exception 'FALHOU: colaborador mudou o Pix de outro';
+exception when insufficient_privilege then
+  raise notice 'ok - colaborador não muda o Pix de outro profissional';
+end $$;
+rollback;
+
 drop schema teste cascade;
 \echo 'Todos os testes das novidades passaram.'
