@@ -108,7 +108,7 @@ No celular, a barra de baixo mostra Agenda, Clientes, Financeiro e Comissões. O
 
 **Fotos:** as fotos ficam no Storage do Supabase (bucket `fotos`, criado pela migration). O celular reduz a foto antes de enviar, para economizar espaço.
 
-> QR Codes são gerados pelo serviço público `api.qrserver.com` (só recebe o link ou o código Pix, que já são públicos).
+> QR Codes (fila e Pix) são gerados no próprio aparelho por `web/src/lib/qrcode.ts`, sem depender de serviço de fora.
 
 ## Estrutura
 
