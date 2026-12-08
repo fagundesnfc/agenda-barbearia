@@ -36,8 +36,19 @@ export function EntrarFila() {
   }, [b]);
 
   if (vitrine.isLoading || fila.isLoading) return <Carregando />;
+  if (vitrine.error || fila.error) {
+    return <div className="container"><Erro erro={vitrine.error ?? fila.error} /></div>;
+  }
   if (!b || !fila.data) {
-    return <div className="container"><Erro erro={vitrine.error ?? fila.error ?? 'Barbearia não encontrada.'} /></div>;
+    return (
+      <div className="centro-tela">
+        <div className="caixa-auth card" style={{ textAlign: 'center' }}>
+          <div className="marca-app">💈</div>
+          <h1>Barbearia não encontrada</h1>
+          <p className="suave">Confira o link com a barbearia.</p>
+        </div>
+      </div>
+    );
   }
   const f = fila.data;
 
