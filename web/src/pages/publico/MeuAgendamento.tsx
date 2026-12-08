@@ -5,8 +5,8 @@ import { mensagemErro, ou, supabase } from '../../lib/supabase';
 import { duracao, linkWhatsapp, moeda } from '../../lib/formato';
 import { capitalizar, dataNoFuso, dataPorExtenso, horaNoFuso } from '../../lib/tz';
 import { pixCopiaECola } from '../../lib/pix';
-import type { AgendamentoPublico, HorarioLivre } from '../../lib/tipos';
-import { BadgeStatus, BotaoCopiar, Carregando, Erro, EscolherNota, Modal, QrCode } from '../../components/ui';
+import type { AgendamentoPublico, BarbeariaPublica, HorarioLivre } from '../../lib/tipos';
+import { Avatar, BadgeStatus, BotaoCopiar, Carregando, Erro, EscolherNota, Modal, QrCode } from '../../components/ui';
 import { SeletorHorario } from '../../components/SeletorHorario';
 
 /** Página do link enviado ao cliente: /a/:token (ver, confirmar, trocar, cancelar, pagar sinal, avaliar) */
@@ -273,15 +273,35 @@ function TrocarHorario({
   aoTrocar: (novoToken: string) => void;
 }) {
   const [horario, setHorario] = useState<HorarioLivre | null>(null);
+  // null = qualquer profissional livre
+  const [profissional, setProfissional] = useState<string | null>(a.profissional_id);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+
+  // quem faz todos os serviços deste agendamento e atende com horário marcado
+  const vitrine = useQuery({
+    queryKey: ['vitrine', a.barbearia.slug],
+    queryFn: async () =>
+      ou(await supabase.rpc('barbearia_publica', { p_slug: a.barbearia.slug })) as BarbeariaPublica | null,
+  });
+  const aptos = (vitrine.data?.profissionais ?? []).filter(
+    (p) => p.modo_atendimento !== 'fila' && a.servico_ids.every((s) => p.servicos.some((ps) => ps.servico_id === s)),
+  );
+  const nomeProf = (id: string | null | undefined) =>
+    vitrine.data?.profissionais.find((p) => p.id === id)?.nome ?? a.profissional_nome;
+
+  const escolherProfissional = (id: string | null) => {
+    setProfissional(id);
+    setHorario(null);
+    setErro(null);
+  };
 
   const confirmar = async () => {
     if (!horario) return;
     setEnviando(true);
     setErro(null);
     const { data, error } = await supabase.rpc('reagendar_agendamento_publico', {
-      p_token: token, p_inicio: horario.inicio, p_profissional: a.profissional_id,
+      p_token: token, p_inicio: horario.inicio, p_profissional: profissional ?? horario.profissional_id,
     });
     setEnviando(false);
     if (error) {
@@ -295,13 +315,36 @@ function TrocarHorario({
     <Modal titulo="Trocar horário" aberto aoFechar={aoFechar}>
       <div className="pilha">
         <p className="suave" style={{ margin: 0 }}>
-          Mesmos serviços, com {a.profissional_nome}. Seu horário atual só é liberado quando você confirmar o novo.
+          Mesmos serviços. Seu horário atual só é liberado quando você confirmar o novo.
         </p>
+        {aptos.length > 1 && (
+          <div className="campo">
+            <span>Com quem?</span>
+            <div className="abas" style={{ flexWrap: 'wrap' }}>
+              {aptos.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="aba aba-pessoa"
+                  aria-pressed={profissional === p.id}
+                  onClick={() => escolherProfissional(p.id)}
+                >
+                  <Avatar nome={p.nome} foto={p.foto_url} />
+                  {p.nome}
+                </button>
+              ))}
+              <button type="button" className="aba" aria-pressed={profissional === null} onClick={() => escolherProfissional(null)}>
+                Qualquer um
+              </button>
+            </div>
+          </div>
+        )}
         <SeletorHorario
+          key={profissional ?? 'qualquer'}
           slug={a.barbearia.slug}
           barbeariaId={undefined}
           servicos={a.servico_ids}
-          profissional={a.profissional_id}
+          profissional={profissional}
           janelaMaxDias={a.barbearia.janela_max_dias}
           tz={a.barbearia.timezone}
           valor={horario}
@@ -312,7 +355,7 @@ function TrocarHorario({
           {enviando
             ? 'Trocando…'
             : horario
-              ? `Trocar para ${horaNoFuso(horario.inicio, a.barbearia.timezone)}`
+              ? `Trocar para ${horaNoFuso(horario.inicio, a.barbearia.timezone)} com ${nomeProf(profissional ?? horario.profissional_id)}`
               : 'Escolha o novo horário'}
         </button>
       </div>

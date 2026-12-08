@@ -569,3 +569,7 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-hei
   .modal { position: absolute; inset: 0; max-height: none; box-shadow: none; }
   .modal button { display: none; }
 }
+
+/* botão de escolha com foto (ex.: trocar de barbeiro) */
+.aba-pessoa { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; }
+.aba-pessoa .avatar { width: 28px; height: 28px; font-size: 0.7rem; }
