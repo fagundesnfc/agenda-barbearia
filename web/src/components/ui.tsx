@@ -56,7 +56,7 @@ export function Modal({
   return (
     <div className="modal-fundo" onClick={aoFechar}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
-        <div className="linha-entre" style={{ marginBottom: 12 }}>
+        <div className="linha-entre modal-topo">
           <h2 style={{ margin: 0 }}>{titulo}</h2>
           <button className="btn btn-fantasma btn-pequeno" onClick={aoFechar} aria-label="Fechar">✕</button>
         </div>

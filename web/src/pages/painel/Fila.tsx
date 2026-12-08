@@ -319,6 +319,7 @@ function IniciarAtendimento({ f, aoFechar, aoIniciar }: { f: EntradaFila; aoFech
   const [salvando, setSalvando] = useState(false);
 
   const disponiveis = (profs.data ?? []).filter((p) => p.ativo && (ehDono || p.id === meuProfissionalId));
+  const nomeDoProf = (profs.data ?? []).find((p) => p.id === prof)?.nome ?? 'Este profissional';
   const servicosDoProf = (servicos.data ?? []).filter(
     (s) => s.ativo && (ps.data ?? []).some((x) => x.profissional_id === prof && x.servico_id === s.id),
   );
@@ -348,6 +349,18 @@ function IniciarAtendimento({ f, aoFechar, aoIniciar }: { f: EntradaFila; aoFech
         </Campo>
         <div className="campo">
           <span>Serviços</span>
+          {prof && !ps.isLoading && servicosDoProf.length === 0 && (
+            <div className="alerta alerta-aviso">
+              {nomeDoProf} ainda não tem serviços ligados.{' '}
+              {ehDono ? (
+                <Link to={`/painel/profissionais/${prof}`}>Marque os serviços que ele faz</Link>
+              ) : (
+                'Peça ao dono para marcar os serviços que você faz.'
+              )}
+              {' '}e depois volte aqui.
+            </div>
+          )}
+          {!prof && <small className="suave">Escolha o profissional para ver os serviços.</small>}
           <div className="abas" style={{ flexWrap: 'wrap' }}>
             {servicosDoProf.map((s) => (
               <button
