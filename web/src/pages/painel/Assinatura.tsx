@@ -7,7 +7,8 @@ import { mascaraTelefone, moeda } from '../../lib/formato';
 import { dataNoFuso } from '../../lib/tz';
 import { diaMes } from '../../lib/financeiro';
 import {
-  PRECO_MENSAL_CENTAVOS, PRECO_PRIMEIRO_MES_CENTAVOS, ROTULO_STATUS_ASSINATURA, indicacaoGuardada, normalizarCodigo,
+  PRECO_MENSAL_CENTAVOS, PRECO_PRIMEIRO_MES_CENTAVOS, ROTULO_STATUS_ASSINATURA, conviteGuardado, indicacaoGuardada,
+  normalizarCodigo,
   rotuloCobranca, situacaoAssinatura, type Assinatura as DadosAssinatura, type PagamentoAssinatura,
 } from '../../lib/assinatura';
 import { BotaoCopiar, Campo, Carregando, Erro, Vazio } from '../../components/ui';
@@ -59,7 +60,11 @@ export function Assinatura() {
           <small className="suave">
             Liberado até <strong>{diaMes(dataNoFuso(a.acesso_ate, tz))}</strong>
             {sit.diasRestantes != null ? ` (${sit.diasRestantes} dia${sit.diasRestantes === 1 ? '' : 's'})` : ''}.
-            {a.status === 'pendente' ? ' Pague o 1º mês para continuar usando depois disso.' : ''}
+            {a.status === 'pendente'
+              ? a.convite || conviteGuardado()
+                ? ' Cadastre o cartão do convite para continuar usando depois disso.'
+                : ' Pague o 1º mês para continuar usando depois disso.'
+              : ''}
           </small>
         )}
       </section>
@@ -81,6 +86,24 @@ export function Assinatura() {
 function Pagar({ a, nomeBarbearia, aoAtualizar }: { a: DadosAssinatura; nomeBarbearia: string; aoAtualizar: () => void }) {
   const { barbearia } = useBarbearia();
   const primeiraVez = !a.primeira_cobranca_id && !a.asaas_subscription_id;
+  // convite: 1º mês grátis com o cartão cadastrado no Asaas
+  const codigoConvite = !a.asaas_subscription_id && !a.primeiro_pagamento_em ? a.convite || conviteGuardado() : '';
+  const convite = useQuery({
+    queryKey: ['convite', codigoConvite],
+    enabled: Boolean(codigoConvite) && !a.convite,
+    queryFn: async () => {
+      const { data } = await supabase.rpc('convite_valido', { p_codigo: codigoConvite });
+      return (data ?? null) as { codigo: string; dias_gratis: number } | null;
+    },
+  });
+  // já aplicado na barbearia, ou ainda válido para aplicar
+  const diasGratis = a.convite ? 30 : convite.data?.dias_gratis ?? null;
+  const peloConvite = Boolean(codigoConvite) && diasGratis != null;
+  const primeiraCobranca = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + (diasGratis ?? 30));
+    return d.toLocaleDateString('pt-BR');
+  })();
   const [nome, setNome] = useState(nomeBarbearia);
   const [documento, setDocumento] = useState('');
   const [celular, setCelular] = useState('');
@@ -105,6 +128,8 @@ function Pagar({ a, nomeBarbearia, aoAtualizar }: { a: DadosAssinatura; nomeBarb
         cpf_cnpj: documento,
         celular,
         codigo_indicacao: codigo ? normalizarCodigo(codigo) : null,
+        convite: peloConvite ? codigoConvite : null,
+        voltar_para: urlDoApp('/painel/assinatura'),
       },
     });
     setEnviando(false);
@@ -121,11 +146,26 @@ function Pagar({ a, nomeBarbearia, aoAtualizar }: { a: DadosAssinatura; nomeBarb
   return (
     <form className="card pilha" onSubmit={pagar}>
       <h2 style={{ margin: 0 }}>{primeiraVez || a.status === 'pendente' ? 'Ativar assinatura' : 'Mensalidade'}</h2>
-      <div className="numeros" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-        <div className="numero"><small>1º mês</small><strong>{moeda(PRECO_PRIMEIRO_MES_CENTAVOS)}</strong></div>
-        <div className="numero"><small>Depois</small><strong>{moeda(PRECO_MENSAL_CENTAVOS)}/mês</strong></div>
-      </div>
-      <small className="suave">Pix, cartão ou boleto. O pagamento é feito na página segura do Asaas.</small>
+      {peloConvite ? (
+        <>
+          <div className="numeros" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <div className="numero"><small>Convite</small><strong>{diasGratis} dias grátis</strong></div>
+            <div className="numero"><small>Depois</small><strong>{moeda(PRECO_MENSAL_CENTAVOS)}/mês</strong></div>
+          </div>
+          <div className="alerta alerta-sucesso">
+            Cadastre o cartão de crédito na página segura do Asaas. <strong>Nada é cobrado agora</strong>: a primeira
+            mensalidade vem em {primeiraCobranca}. Se cancelar antes, não paga nada.
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="numeros" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <div className="numero"><small>1º mês</small><strong>{moeda(PRECO_PRIMEIRO_MES_CENTAVOS)}</strong></div>
+            <div className="numero"><small>Depois</small><strong>{moeda(PRECO_MENSAL_CENTAVOS)}/mês</strong></div>
+          </div>
+          <small className="suave">Pix, cartão ou boleto. O pagamento é feito na página segura do Asaas.</small>
+        </>
+      )}
 
       {primeiraVez && (
         <>
@@ -154,9 +194,11 @@ function Pagar({ a, nomeBarbearia, aoAtualizar }: { a: DadosAssinatura; nomeBarb
       <button className="btn btn-primario btn-bloco" disabled={enviando}>
         {enviando
           ? 'Abrindo pagamento…'
-          : primeiraVez
-            ? `Pagar ${moeda(PRECO_PRIMEIRO_MES_CENTAVOS)} e ativar`
-            : 'Ver cobrança em aberto'}
+          : peloConvite
+            ? 'Cadastrar cartão (nada é cobrado agora)'
+            : primeiraVez
+              ? `Pagar ${moeda(PRECO_PRIMEIRO_MES_CENTAVOS)} e ativar`
+              : 'Ver cobrança em aberto'}
       </button>
       <button type="button" className="btn btn-fantasma btn-pequeno" onClick={aoAtualizar}>
         Já paguei: atualizar situação

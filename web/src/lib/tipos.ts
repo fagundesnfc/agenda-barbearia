@@ -65,6 +65,8 @@ export interface Profissional {
   /** % padrão de comissão (0–100) */
   comissao_percentual: number;
   modo_atendimento: ModoAtendimento;
+  /** chave Pix para receber a comissão */
+  pix_chave: string | null;
 }
 
 export interface Servico {

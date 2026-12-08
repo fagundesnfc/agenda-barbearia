@@ -65,6 +65,7 @@ function Dados({ p }: { p: Profissional }) {
   const [nome, setNome] = useState(p.nome);
   const [bio, setBio] = useState(p.bio ?? '');
   const [foto, setFoto] = useState<string | null>(p.foto_url);
+  const [pix, setPix] = useState(p.pix_chave ?? '');
   const [ativo, setAtivo] = useState(p.ativo);
   const [ordem, setOrdem] = useState(p.ordem);
   const [comissao, setComissao] = useState(String(Number(p.comissao_percentual ?? 0)).replace('.', ','));
@@ -80,6 +81,7 @@ function Dados({ p }: { p: Profissional }) {
       .from('profissionais')
       .update({
         nome: nome.trim(), bio: bio.trim() || null, foto_url: foto, ativo, ordem,
+        pix_chave: pix.trim() || null,
         comissao_percentual: pct,
       })
       .eq('id', p.id);
@@ -95,6 +97,9 @@ function Dados({ p }: { p: Profissional }) {
         <input value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Ex.: especialista em degradê" />
       </Campo>
       <CampoFoto barbeariaId={p.barbearia_id} pasta="equipe" url={foto} aoMudar={setFoto} formato="redondo" rotulo="Foto" />
+      <Campo rotulo="Chave Pix (para pagar a comissão)" dica="Gera o Pix copia e cola na tela Comissões. Celular no formato +5511987654321.">
+        <input value={pix} onChange={(e) => setPix(e.target.value)} autoCapitalize="none" maxLength={77} />
+      </Campo>
       <Campo rotulo="Ordem de exibição"><input type="number" value={ordem} onChange={(e) => setOrdem(Number(e.target.value))} /></Campo>
       <Campo rotulo="Comissão (%)" dica="Sobre o valor pago pelo cliente. Dá para usar um % diferente por serviço logo abaixo. Dono que não tira comissão: 0.">
         <input inputMode="decimal" value={comissao} onChange={(e) => setComissao(e.target.value)} placeholder="50" />

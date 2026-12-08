@@ -17,6 +17,8 @@ export interface Assinatura {
   codigo_indicacao: string;
   indicada_por: string | null;
   meses_gratis_ganhos: number;
+  /** código do convite com 1º mês grátis (cartão cadastrado no Asaas) */
+  convite: string | null;
 }
 
 export interface PagamentoAssinatura {
@@ -68,6 +70,30 @@ const ROTULO_COBRANCA: Record<string, string> = {
 export function rotuloCobranca(status: string, pago: boolean): string {
   if (pago) return 'Paga';
   return ROTULO_COBRANCA[status] ?? status;
+}
+
+// ---- convite com 1º mês grátis (?convite=ABCD1234) ----
+
+const CHAVE_CONVITE = 'agenda-barbearia:convite';
+
+/** Guarda o código do convite do link para usar na assinatura. */
+export function guardarConviteDaUrl(busca: string): string | null {
+  const codigo = normalizarCodigo(new URLSearchParams(busca).get('convite') ?? '');
+  if (!codigo) return null;
+  try {
+    localStorage.setItem(CHAVE_CONVITE, codigo);
+  } catch {
+    /* sem armazenamento: o convite vale só nesta visita */
+  }
+  return codigo;
+}
+
+export function conviteGuardado(): string {
+  try {
+    return localStorage.getItem(CHAVE_CONVITE) ?? '';
+  } catch {
+    return '';
+  }
 }
 
 // ---- código de indicação vindo do link (?indicacao=ABC123) ----

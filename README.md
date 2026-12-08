@@ -173,7 +173,7 @@ web/                 app React (Vite)
 5. No Asaas, em *Integrações → Webhooks → Adicionar*:
    - URL: `https://SEU-PROJETO.supabase.co/functions/v1/asaas-webhook`
    - Token de autenticação: o mesmo `ASAAS_WEBHOOK_TOKEN`
-   - Eventos: **Cobranças** (todos) e **Assinaturas** (todos). Deixe o webhook ativo, com fila ligada.
+   - Eventos: **Cobranças**, **Assinaturas** e **Checkout** (todos). Deixe o webhook ativo, com fila ligada.
 
 ## 1c. Atualizar com as novidades (dezembro de 2026)
 
@@ -185,6 +185,14 @@ Rode no **SQL Editor** do Supabase, **uma vez cada, nesta ordem**:
 4. `supabase/migrations/20261208000400_sinal_pix_e_vitrine.sql`
 
 Depois confira em **Storage** que apareceu o bucket `fotos` (público). As Edge Functions do Asaas não mudam.
+
+### Pix do barbeiro e convite com 1º mês grátis
+
+Rode `…000500_pix_profissional.sql` e `…000600_convites.sql` no SQL Editor. O segundo mostra no final o **link de convite** (até 20 barbearias, 30 dias grátis). Depois, atualize a função `assinar` (Edge Functions → assinar → colar o código novo → Deploy) e ligue no webhook do Asaas os eventos de **Assinaturas** e **Checkout**.
+
+- Link normal: `https://fagundesnfc.github.io/agenda-barbearia/` (1º mês de entrada)
+- Link de convidadas: o que aparece em `select * from public.links_convite;`
+- Novo convite: `insert into public.convites_assinatura (descricao, limite) values ('Turma 2', 10);`
 
 ## 2. Rodar localmente
 

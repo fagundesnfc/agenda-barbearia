@@ -5,10 +5,11 @@ import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
 import { mensagemErro, supabase } from '../../lib/supabase';
 import { useComissoes, useProfissionais } from '../../lib/consultas';
 import { moeda } from '../../lib/formato';
+import { pixCopiaECola } from '../../lib/pix';
 import { diaMes, limitesDoMes, percentual, somarMeses } from '../../lib/financeiro';
 import { diaDaSemana, hojeNoFuso, somarDias } from '../../lib/tz';
 import { FORMAS_PAGAMENTO, ROTULO_FORMA, type Comissao, type FormaPagamento, type Profissional } from '../../lib/tipos';
-import { Carregando, Erro, Vazio } from '../../components/ui';
+import { BotaoCopiar, Carregando, Erro, QrCode, Vazio } from '../../components/ui';
 
 type Atalho = 'semana' | 'semana-passada' | 'mes' | 'mes-passado';
 
@@ -182,13 +183,23 @@ function CartaoProfissional({
       </div>
       {r.pago > 0 && <small className="suave">Já pago no período: {moeda(r.pago)}</small>}
 
+      {podePagar && r.aberto > 0 && forma === 'pix' && (
+        p.pix_chave ? (
+          <PixDaComissao p={p} valor={r.aberto} cidade={barbearia.pix_cidade} />
+        ) : (
+          <small className="suave">
+            Cadastre o Pix de {p.nome} em <Link to={`/painel/profissionais/${p.id}`}>Profissionais</Link> para gerar o código de pagamento.
+          </small>
+        )
+      )}
+      {!podePagar && <MeuPix p={p} />}
       {podePagar && r.aberto > 0 && (
         <div className="linha">
           <select value={forma} onChange={(e) => setForma(e.target.value as FormaPagamento)} style={{ width: 'auto', minHeight: 36 }} aria-label="Forma de pagamento">
             {FORMAS_PAGAMENTO.map((f) => <option key={f} value={f}>{ROTULO_FORMA[f]}</option>)}
           </select>
           <button className="btn btn-primario btn-pequeno" disabled={pagando} onClick={pagar}>
-            Pagar {moeda(r.aberto)}
+            {forma === 'pix' && p.pix_chave ? `Já paguei ${moeda(r.aberto)}` : `Pagar ${moeda(r.aberto)}`}
           </button>
         </div>
       )}
@@ -219,5 +230,61 @@ function CartaoProfissional({
         </ul>
       )}
     </section>
+  );
+}
+
+/** Pix copia-e-cola com o valor da comissão, para pagar pelo app do banco */
+function PixDaComissao({ p, valor, cidade }: { p: Profissional; valor: number; cidade: string | null }) {
+  const [aberto, setAberto] = useState(false);
+  const codigo = pixCopiaECola({
+    chave: p.pix_chave!,
+    nome: p.nome,
+    cidade: cidade ?? 'BRASIL',
+    valorCentavos: valor,
+    identificador: 'COMISSAO',
+  });
+  return (
+    <div className="card card-plano pilha sinal-pix">
+      <div className="linha-entre">
+        <span><strong>Pix para {p.nome}</strong><br /><small className="suave">{p.pix_chave}</small></span>
+        <strong className="num">{moeda(valor)}</strong>
+      </div>
+      <div className="linha">
+        <BotaoCopiar texto={codigo} rotulo="Copiar Pix copia e cola" />
+        <button className="btn btn-pequeno btn-fantasma" onClick={() => setAberto(!aberto)}>
+          {aberto ? 'Esconder QR' : 'Ver QR Code'}
+        </button>
+      </div>
+      {aberto && <div style={{ textAlign: 'center' }}><QrCode texto={codigo} tamanho={200} /></div>}
+      <small className="suave">Pague no app do banco e depois toque em “Já paguei” para registrar.</small>
+    </div>
+  );
+}
+
+/** O profissional cadastra a própria chave Pix para receber a comissão */
+function MeuPix({ p }: { p: Profissional }) {
+  const qc = useQueryClient();
+  const [chave, setChave] = useState(p.pix_chave ?? '');
+  const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  const salvar = async () => {
+    setErro(null);
+    setOk(false);
+    const { error } = await supabase.rpc('definir_pix_profissional', { p_profissional: p.id, p_chave: chave });
+    if (error) return setErro(mensagemErro(error));
+    setOk(true);
+    qc.invalidateQueries({ queryKey: ['profissionais', p.barbearia_id] });
+  };
+  return (
+    <div className="pilha">
+      <label className="campo">
+        <span>Seu Pix para receber a comissão</span>
+        <div className="linha" style={{ flexWrap: 'nowrap' }}>
+          <input value={chave} onChange={(e) => { setChave(e.target.value); setOk(false); }} placeholder="CPF, e-mail, celular ou chave aleatória" autoCapitalize="none" />
+          <button type="button" className="btn btn-pequeno" onClick={salvar}>{ok ? 'Salvo ✓' : 'Salvar'}</button>
+        </div>
+      </label>
+      <Erro erro={erro} />
+    </div>
   );
 }

@@ -496,5 +496,74 @@ select teste.ok(public.barbearia_publica('navalha-de-ouro') -> 'sinal' = 'null':
                 'sem chave Pix, sem sinal');
 rollback;
 
+-- -----------------------------------------------------------------------------
+-- 8. Pix do profissional
+-- -----------------------------------------------------------------------------
+begin;
+select set_config('request.jwt.claims',
+  jsonb_build_object('sub', current_setting('teste.colab'), 'email', 'colaborador@demo.local', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.definir_pix_profissional('0b0b0b0b-0000-4000-8000-0000000000a2', '  bruno@pix.com ');
+select teste.ok((select pix_chave from public.profissionais where id = '0b0b0b0b-0000-4000-8000-0000000000a2') = 'bruno@pix.com',
+                'profissional cadastra o próprio Pix');
+do $$
+begin
+  perform public.definir_pix_profissional('0b0b0b0b-0000-4000-8000-0000000000a3', 'outro@pix.com');
+  raise exception 'FALHOU: colaborador mudou o Pix de outro';
+exception when insufficient_privilege then
+  raise notice 'ok - colaborador não muda o Pix de outro profissional';
+end $$;
+rollback;
+
+-- -----------------------------------------------------------------------------
+-- 9. Convite com 1º mês grátis
+-- -----------------------------------------------------------------------------
+begin;
+-- uma barbearia "nova", ainda sem assinatura paga
+update public.assinaturas
+   set status = 'pendente', asaas_subscription_id = null, primeiro_pagamento_em = null,
+       primeira_cobranca_id = null, convite = null, asaas_customer_id = 'cus_teste'
+ where barbearia_id = '0b0b0b0b-0000-4000-8000-000000000001';
+insert into public.convites_assinatura (codigo, limite) values ('TESTE123', 1), ('OUTRO999', 5);
+
+set local role anon;
+select teste.ok((public.convite_valido(' teste123 ') ->> 'dias_gratis')::int = 30, 'convite válido aparece para quem chega pelo link');
+select teste.ok(public.convite_valido('NAOEXISTE') is null, 'convite inexistente não vale');
+do $$
+begin
+  perform public.aplicar_convite('0b0b0b0b-0000-4000-8000-000000000001', 'TESTE123');
+  raise exception 'FALHOU: anon aplicou convite';
+exception when insufficient_privilege then
+  raise notice 'ok - só a função do servidor aplica o convite';
+end $$;
+
+reset role;
+select teste.ok(public.aplicar_convite('0b0b0b0b-0000-4000-8000-000000000001', 'teste123') = 30, 'convite aplicado: 30 dias grátis');
+select teste.ok(public.aplicar_convite('0b0b0b0b-0000-4000-8000-000000000001', 'OUTRO999') = 30
+                and (select convite from public.assinaturas where barbearia_id = '0b0b0b0b-0000-4000-8000-000000000001') = 'TESTE123'
+                and (select usos from public.convites_assinatura where codigo = 'OUTRO999') = 0,
+                'aplicar de novo mantém o primeiro convite e não gasta outro');
+select teste.ok(public.convite_valido('TESTE123') is null, 'convite esgotado deixa de valer');
+
+-- o Asaas avisa que a assinatura do checkout foi criada
+select public.asaas_processar_evento(jsonb_build_object(
+  'id', 'evt_conv_1', 'event', 'SUBSCRIPTION_CREATED',
+  'subscription', jsonb_build_object('id', 'sub_conv_1', 'customer', 'cus_teste',
+                                     'nextDueDate', to_char(current_date + 30, 'YYYY-MM-DD'))));
+select teste.ok(
+  (select asaas_subscription_id = 'sub_conv_1' and status = 'ativa' and acesso_ate::date >= current_date + 33
+     from public.assinaturas where barbearia_id = '0b0b0b0b-0000-4000-8000-000000000001'),
+  'cartão cadastrado: assinatura ligada e acesso até a 1ª cobrança');
+
+-- a 1ª mensalidade é paga 30 dias depois
+select public.asaas_processar_evento(jsonb_build_object(
+  'id', 'evt_conv_2', 'event', 'PAYMENT_CONFIRMED',
+  'payment', jsonb_build_object('id', 'pay_conv_1', 'subscription', 'sub_conv_1', 'value', 49.90,
+                                'dueDate', to_char(current_date + 30, 'YYYY-MM-DD'), 'status', 'CONFIRMED')));
+select teste.ok(
+  (select primeiro_pagamento_em is not null from public.assinaturas where barbearia_id = '0b0b0b0b-0000-4000-8000-000000000001'),
+  'pagamento da mensalidade registrado');
+rollback;
+
 drop schema teste cascade;
 \echo 'Todos os testes das novidades passaram.'
