@@ -7,7 +7,7 @@
 -- =============================================================================
 
 alter table public.profissionais
-  add column pix_chave text check (char_length(pix_chave) <= 77);
+  add column if not exists pix_chave text check (char_length(pix_chave) <= 77);
 
 create or replace function public.definir_pix_profissional(p_profissional uuid, p_chave text)
 returns void
