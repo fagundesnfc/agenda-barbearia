@@ -322,6 +322,18 @@ begin
     end loop;
   end;
 
+  -- ---------------------------------------------------------------------------
+  -- Novidades: planos para os clientes e redes sociais
+  -- ---------------------------------------------------------------------------
+  update public.barbearias set instagram = 'navalhadeouro' where id = v_barbearia;
+
+  insert into public.planos (barbearia_id, nome, descricao, tipo, preco_centavos, usos, validade_dias, servico_ids, ordem)
+  values
+    (v_barbearia, 'Clube do Corte', 'Corte sempre em dia: venha quantas vezes quiser no mês.',
+     'assinatura', 11990, null, 30, array[s_corte, s_pezinho], 1),
+    (v_barbearia, 'Pacote 4 cortes', 'Quatro cortes para usar em até 60 dias.',
+     'pacote', 15990, 4, 60, array[s_corte], 2);
+
   raise notice 'Seed concluído: % agendamentos, % clientes.',
     (select count(*) from public.agendamentos where barbearia_id = v_barbearia),
     (select count(*) from public.clientes where barbearia_id = v_barbearia);

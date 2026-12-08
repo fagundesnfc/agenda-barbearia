@@ -1,19 +1,23 @@
 import { useState, type CSSProperties } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mensagemErro, ou, supabase } from '../../lib/supabase';
 import { duracao, linkWhatsapp, moeda } from '../../lib/formato';
 import { capitalizar, dataNoFuso, dataPorExtenso, horaNoFuso } from '../../lib/tz';
-import type { AgendamentoPublico } from '../../lib/tipos';
-import { BadgeStatus, Carregando, Erro } from '../../components/ui';
+import { pixCopiaECola } from '../../lib/pix';
+import type { AgendamentoPublico, HorarioLivre } from '../../lib/tipos';
+import { BadgeStatus, BotaoCopiar, Carregando, Erro, EscolherNota, Modal, QrCode } from '../../components/ui';
+import { SeletorHorario } from '../../components/SeletorHorario';
 
-/** Página do link enviado ao cliente: /a/:token (ver, confirmar, cancelar) */
+/** Página do link enviado ao cliente: /a/:token (ver, confirmar, trocar, cancelar, pagar sinal, avaliar) */
 export function MeuAgendamento() {
   const { token = '' } = useParams();
   const [params] = useSearchParams();
+  const navegar = useNavigate();
   const qc = useQueryClient();
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [trocando, setTrocando] = useState(false);
 
   const consulta = useQuery({
     queryKey: ['agendamento-publico', token],
@@ -50,35 +54,44 @@ export function MeuAgendamento() {
   const data = dataNoFuso(a.inicio, tz);
   const novo = params.get('novo') === '1';
   const ativo = a.status === 'agendado' || a.status === 'confirmado';
+  const primeiro = a.cliente_nome.split(' ')[0];
 
   return (
-    <div style={{ '--primaria': a.barbearia.cor_primaria } as CSSProperties}>
+    <div style={{ '--primaria': a.barbearia.cor_primaria } as CSSProperties} className="pagina-publica">
       <header className="capa">
-        <div className="container">
-          <small>{a.barbearia.nome}</small>
-          <h1 style={{ margin: '4px 0 0' }}>
-            {novo && ativo ? 'Agendamento feito! ✂️' : `Olá, ${a.cliente_nome.split(' ')[0]}`}
-          </h1>
+        <div className="container linha" style={{ flexWrap: 'nowrap', gap: 12 }}>
+          <div className="logo">{a.barbearia.logo_url ? <img src={a.barbearia.logo_url} alt="" /> : '💈'}</div>
+          <div className="cresce">
+            <small>{a.barbearia.nome}</small>
+            <h1 style={{ margin: '2px 0 0' }}>
+              {novo && ativo ? 'Agendamento feito! ✂️' : `Olá, ${primeiro}`}
+            </h1>
+          </div>
         </div>
       </header>
 
       <main className="container pilha">
+        {a.reagendado_para && (
+          <div className="alerta alerta-info linha-entre">
+            <span>Este horário foi trocado.</span>
+            <Link className="btn btn-pequeno" to={`/a/${a.reagendado_para}`}>Ver novo horário</Link>
+          </div>
+        )}
+
         {novo && ativo && (
           <div className="alerta alerta-sucesso">
-            Tudo certo, {a.cliente_nome.split(' ')[0]}! Guarde este link: por ele você pode confirmar ou cancelar.
+            Tudo certo, {primeiro}! Guarde este link: por ele você confirma, troca o horário ou cancela.
           </div>
         )}
 
         <div className="card pilha">
           <div className="linha-entre">
-            <h2 style={{ margin: 0 }}>{horaNoFuso(a.inicio, tz)}</h2>
+            <h2 style={{ margin: 0, fontSize: '1.8rem' }} className="num">{horaNoFuso(a.inicio, tz)}</h2>
             <BadgeStatus status={a.status} />
           </div>
           <div>
             <strong>{capitalizar(dataPorExtenso(data))}</strong>
-            <div className="suave">
-              até {horaNoFuso(a.fim, tz)} · com {a.profissional_nome}
-            </div>
+            <div className="suave">até {horaNoFuso(a.fim, tz)} · com {a.profissional_nome}</div>
           </div>
           <ul className="lista">
             {a.itens.map((i, n) => (
@@ -103,6 +116,12 @@ export function MeuAgendamento() {
           )}
         </div>
 
+        {a.sinal && ativo && <Sinal a={a} />}
+
+        {a.status === 'concluido' && (a.pode_avaliar || a.avaliacao) && (
+          <Avaliar a={a} token={token} aoSalvar={() => consulta.refetch()} />
+        )}
+
         <Erro erro={erro} />
 
         {a.pode_confirmar && (
@@ -115,6 +134,11 @@ export function MeuAgendamento() {
             📅 Adicionar à minha agenda
           </a>
         )}
+        {a.pode_reagendar && (
+          <button className="btn btn-bloco" disabled={ocupado} onClick={() => setTrocando(true)}>
+            🔁 Trocar horário
+          </button>
+        )}
         {a.pode_cancelar && (
           <button className="btn btn-perigo btn-bloco" disabled={ocupado} onClick={() => executar('cancelar_agendamento_publico')}>
             Cancelar agendamento
@@ -122,7 +146,7 @@ export function MeuAgendamento() {
         )}
         {ativo && !a.pode_cancelar && (
           <p className="suave" style={{ textAlign: 'center' }}>
-            Cancelamento pelo link só até {duracao(a.antecedencia_cancelamento_min)} antes.
+            Troca e cancelamento pelo link só até {duracao(a.antecedencia_cancelamento_min)} antes.
             {a.barbearia.telefone && (
               <> Precisa mudar? <a href={linkWhatsapp(a.barbearia.telefone)} target="_blank" rel="noreferrer">Fale com a barbearia</a>.</>
             )}
@@ -133,7 +157,166 @@ export function MeuAgendamento() {
           {ativo ? 'Agendar outro horário' : 'Fazer um novo agendamento'}
         </Link>
       </main>
+
+      {trocando && (
+        <TrocarHorario
+          a={a}
+          token={token}
+          aoFechar={() => setTrocando(false)}
+          aoTrocar={(novoToken) => {
+            setTrocando(false);
+            navegar(`/a/${novoToken}?novo=1`);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Sinal via Pix: código copia e cola + QR, direto para a conta da barbearia */
+function Sinal({ a }: { a: AgendamentoPublico }) {
+  const s = a.sinal!;
+  if (s.pago) {
+    return <div className="alerta alerta-sucesso">Sinal de {moeda(s.valor_centavos)} recebido. ✓</div>;
+  }
+  if (!s.pix_chave) return null;
+  const codigo = pixCopiaECola({
+    chave: s.pix_chave,
+    nome: s.pix_nome ?? a.barbearia.nome,
+    cidade: s.pix_cidade ?? 'BRASIL',
+    valorCentavos: s.valor_centavos,
+    identificador: a.id.replace(/-/g, '').slice(0, 20),
+  });
+  const comprovante = `Oi! Paguei o sinal de ${moeda(s.valor_centavos)} do meu horário de ${dataPorExtenso(dataNoFuso(a.inicio, a.barbearia.timezone))} às ${horaNoFuso(a.inicio, a.barbearia.timezone)} (${a.cliente_nome}).`;
+
+  return (
+    <div className="card pilha sinal-pix">
+      <div className="linha-entre">
+        <strong>Sinal via Pix</strong>
+        <strong className="num">{moeda(s.valor_centavos)}</strong>
+      </div>
+      <small className="suave">
+        Para garantir o horário. O pagamento vai direto para a barbearia; o resto você paga no atendimento.
+      </small>
+      <div style={{ textAlign: 'center' }}><QrCode texto={codigo} tamanho={200} /></div>
+      <div className="link-publico">
+        <span className="cresce" style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{codigo}</span>
+      </div>
+      <BotaoCopiar texto={codigo} rotulo="Copiar código Pix" />
+      {a.barbearia.telefone && (
+        <a className="btn btn-pequeno btn-fantasma" href={linkWhatsapp(a.barbearia.telefone, comprovante)} target="_blank" rel="noreferrer">
+          Enviar comprovante no WhatsApp
+        </a>
+      )}
+    </div>
+  );
+}
+
+function Avaliar({ a, token, aoSalvar }: { a: AgendamentoPublico; token: string; aoSalvar: () => void }) {
+  const [nota, setNota] = useState(a.avaliacao?.nota ?? 0);
+  const [comentario, setComentario] = useState(a.avaliacao?.comentario ?? '');
+  const [editando, setEditando] = useState(!a.avaliacao);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  if (!editando && a.avaliacao) {
+    return (
+      <div className="card pilha">
+        <strong>Sua avaliação</strong>
+        <span className="estrelas" aria-label={`Nota ${a.avaliacao.nota}`}>
+          {'★'.repeat(a.avaliacao.nota)}<span className="estrelas-vazias">{'★'.repeat(5 - a.avaliacao.nota)}</span>
+        </span>
+        {a.avaliacao.comentario && <p style={{ margin: 0 }}>{a.avaliacao.comentario}</p>}
+        {a.avaliacao.resposta && <p className="resposta-dono"><strong>{a.barbearia.nome}:</strong> {a.avaliacao.resposta}</p>}
+        {a.pode_avaliar && <button className="btn btn-pequeno" onClick={() => setEditando(true)}>Editar</button>}
+      </div>
+    );
+  }
+
+  const enviar = async () => {
+    if (nota < 1) return setErro('Toque nas estrelas para dar sua nota.');
+    setEnviando(true);
+    setErro(null);
+    const { error } = await supabase.rpc('avaliar_agendamento_publico', {
+      p_token: token, p_nota: nota, p_comentario: comentario.trim() || null,
+    });
+    setEnviando(false);
+    if (error) return setErro(mensagemErro(error));
+    setEditando(false);
+    aoSalvar();
+  };
+
+  return (
+    <div className="card pilha" style={{ textAlign: 'center' }}>
+      <strong>Como foi seu atendimento com {a.profissional_nome}?</strong>
+      <EscolherNota valor={nota} aoMudar={setNota} />
+      <textarea
+        value={comentario}
+        onChange={(e) => setComentario(e.target.value)}
+        maxLength={500}
+        placeholder="Conte como foi (opcional)"
+      />
+      <Erro erro={erro} />
+      <button className="btn btn-primario btn-bloco" disabled={enviando} onClick={enviar}>
+        {enviando ? 'Enviando…' : 'Enviar avaliação'}
+      </button>
+    </div>
+  );
+}
+
+function TrocarHorario({
+  a, token, aoFechar, aoTrocar,
+}: {
+  a: AgendamentoPublico;
+  token: string;
+  aoFechar: () => void;
+  aoTrocar: (novoToken: string) => void;
+}) {
+  const [horario, setHorario] = useState<HorarioLivre | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const confirmar = async () => {
+    if (!horario) return;
+    setEnviando(true);
+    setErro(null);
+    const { data, error } = await supabase.rpc('reagendar_agendamento_publico', {
+      p_token: token, p_inicio: horario.inicio, p_profissional: a.profissional_id,
+    });
+    setEnviando(false);
+    if (error) {
+      setHorario(null);
+      return setErro(mensagemErro(error));
+    }
+    aoTrocar((data as { token: string }).token);
+  };
+
+  return (
+    <Modal titulo="Trocar horário" aberto aoFechar={aoFechar}>
+      <div className="pilha">
+        <p className="suave" style={{ margin: 0 }}>
+          Mesmos serviços, com {a.profissional_nome}. Seu horário atual só é liberado quando você confirmar o novo.
+        </p>
+        <SeletorHorario
+          slug={a.barbearia.slug}
+          barbeariaId={undefined}
+          servicos={a.servico_ids}
+          profissional={a.profissional_id}
+          janelaMaxDias={a.barbearia.janela_max_dias}
+          tz={a.barbearia.timezone}
+          valor={horario}
+          aoEscolher={setHorario}
+        />
+        <Erro erro={erro} />
+        <button className="btn btn-primario btn-bloco" disabled={!horario || enviando} onClick={confirmar}>
+          {enviando
+            ? 'Trocando…'
+            : horario
+              ? `Trocar para ${horaNoFuso(horario.inicio, a.barbearia.timezone)}`
+              : 'Escolha o novo horário'}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

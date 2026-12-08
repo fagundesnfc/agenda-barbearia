@@ -14,7 +14,8 @@ Sistema de agendamento e gestão para barbearias no modelo SaaS: várias barbear
 | 1 | Banco + autenticação + cadastro de barbearia, profissionais e serviços + agendamento público + agenda | ✅ pronta |
 | 2 | CRM, financeiro e comissões | ✅ pronta |
 | Extra | Assinatura no Asaas (R$ 9,90 no 1º mês, depois R$ 49,90) e indicação com mês grátis | ✅ pronta |
-| 3 | WhatsApp (lembretes e reativação), pacotes e assinaturas | ⏳ |
+| Novidades | Fila por ordem de chegada, reagendar pelo link, avaliações, fotos, lista de espera, pacotes e assinaturas dos clientes, sinal via Pix, visual novo | ✅ pronta |
+| 3 | WhatsApp automático (lembretes e reativação) | ⏳ |
 | 4 | Upsell e relatórios | ⏳ |
 
 ### O que a Fase 1 entrega
@@ -81,6 +82,34 @@ No celular, a barra de baixo mostra Agenda, Clientes, Financeiro e Comissões. O
 - Barbearias que já existiam antes desta atualização ficam **isentas**. Para isentar outra: *Table Editor → assinaturas → status = `isenta`*.
 - Os preços cobrados ficam nos segredos das funções. Se mudar, ajuste também `web/src/lib/assinatura.ts`, que é o preço mostrado no site.
 
+### Novidades (dezembro de 2026)
+
+**Fila por ordem de chegada**
+- Cada profissional escolhe como atende: *só agenda*, *só ordem de chegada* ou *os dois*. O próprio barbeiro muda na tela **Fila**; o dono muda de qualquer um em *Profissionais*.
+- Quem atende só por ordem de chegada some dos horários do agendamento online.
+- O cliente entra na fila pelo link `/b/<slug>/fila` (ou pelo QR Code da porta) e acompanha a posição e a espera estimada no celular. Quando é chamado, a página avisa e o celular vibra.
+- A equipe adiciona quem chegou no balcão, chama o próximo e inicia o atendimento. Isso cria um agendamento "agora" (origem *fila*), que é fechado na agenda como os outros, então caixa e comissão continuam certos.
+
+**Agendamento e página pública**
+- Página da barbearia com capa, logo, nota média, WhatsApp, Instagram e "Como chegar", e abas de Serviços (com foto), Equipe (com portfólio), Fotos, Avaliações e Planos.
+- **Trocar horário pelo link**, dentro do mesmo prazo do cancelamento. O horário antigo fica como cancelado e aponta para o novo.
+- **Lista de espera:** sem horário bom no dia, o cliente deixa o nome. Na agenda aparece o botão *Lista de espera* do dia, com mensagem pronta de "abriu um horário". Quem consegue agendar sai da lista sozinho.
+- **Avaliações:** depois do atendimento, o cliente dá a nota de 1 a 5 pelo mesmo link. Na agenda há o botão *Pedir avaliação*. O dono responde ou esconde em *Avaliações*.
+- **Agendamento online pode ser desligado** em *Ajustes* (época de só ordem de chegada, por exemplo).
+
+**Sinal via Pix**
+- Em *Ajustes → Sinal via Pix*: porcentagem ou valor fixo e a chave Pix da barbearia.
+- O cliente vê o Pix copia-e-cola e o QR no link do agendamento. O dinheiro vai **direto para a conta da barbearia**, sem passar pelo sistema. A equipe marca *Recebi o Pix* no agendamento. Ao fechar o atendimento, o sinal já pago é somado ao valor.
+
+**Pacotes e assinaturas dos clientes** (tela *Planos*)
+- *Pacote:* N atendimentos em X dias. *Assinatura:* ilimitado (ou N) por X dias. Pode valer só para alguns serviços.
+- A venda lança a entrada no caixa. Ao fechar o atendimento com a forma **Plano**, não entra dinheiro de novo e o uso é descontado. A comissão é calculada sobre o preço de tabela do serviço.
+- Renovar = vender de novo. A tela mostra quem está para vencer, com mensagem pronta no WhatsApp.
+
+**Fotos:** as fotos ficam no Storage do Supabase (bucket `fotos`, criado pela migration). O celular reduz a foto antes de enviar, para economizar espaço.
+
+> QR Codes são gerados pelo serviço público `api.qrserver.com` (só recebe o link ou o código Pix, que já são públicos).
+
 ## Estrutura
 
 ```
@@ -145,6 +174,17 @@ web/                 app React (Vite)
    - URL: `https://SEU-PROJETO.supabase.co/functions/v1/asaas-webhook`
    - Token de autenticação: o mesmo `ASAAS_WEBHOOK_TOKEN`
    - Eventos: **Cobranças** (todos) e **Assinaturas** (todos). Deixe o webhook ativo, com fila ligada.
+
+## 1c. Atualizar com as novidades (dezembro de 2026)
+
+Rode no **SQL Editor** do Supabase, **uma vez cada, nesta ordem**:
+
+1. `supabase/migrations/20261208000100_fotos_avaliacoes_reagendar.sql`
+2. `supabase/migrations/20261208000200_fila_e_lista_espera.sql`
+3. `supabase/migrations/20261208000300_planos_clientes.sql`
+4. `supabase/migrations/20261208000400_sinal_pix_e_vitrine.sql`
+
+Depois confira em **Storage** que apareceu o bucket `fotos` (público). As Edge Functions do Asaas não mudam.
 
 ## 2. Rodar localmente
 
@@ -219,6 +259,9 @@ O workflow **Testes** roda isso automaticamente em todo push.
 - **Preço e duração congelados** em `agendamento_itens`: mudar o preço de um serviço não altera o histórico.
 - **O cliente anônimo nunca lê tabelas.** Ele só chama funções RPC (`barbearia_publica`, `horarios_livres`, `criar_agendamento_publico`, ...). O Realtime público escuta `ocupacao_publica`, que guarda só profissional e horário, sem nome nem telefone.
 - **Anti-abuso:** limite configurável de agendamentos futuros por WhatsApp.
+- **Fila sem dados pessoais para o público:** a página do cliente só vê a própria vaga (pelo token) e o total de pessoas esperando. A página atualiza consultando a cada 10–20 s, em vez de abrir o Realtime da tabela `fila` para anônimos.
+- **Usos de plano não são um contador:** são contados pelos atendimentos concluídos ligados ao plano. Assim, "Desfazer" um atendimento devolve o uso sem risco de o número ficar errado.
+- **Visual:** as cores, cantos, sombras e a fonte ficam nas variáveis do topo de `web/src/estilos.css`. Mudando ali, muda o sistema inteiro.
 
 ## Limites do plano gratuito
 

@@ -1,13 +1,14 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
-import { ou, supabase } from '../../lib/supabase';
+import { mensagemErro, ou, supabase, urlDoApp } from '../../lib/supabase';
 import { useProfissionais } from '../../lib/consultas';
 import { useMudancasRealtime } from '../../lib/realtime';
-import { moeda } from '../../lib/formato';
+import { formatarWhatsapp, linkWhatsapp, moeda } from '../../lib/formato';
+import { mensagemVagaAberta } from '../../lib/fila';
 import { capitalizar, dataPorExtenso, hojeNoFuso, horaNoFuso, somarDias } from '../../lib/tz';
-import type { ItemAgenda } from '../../lib/tipos';
-import { BadgeStatus, Carregando, Erro, Vazio } from '../../components/ui';
+import { ROTULO_TURNO, type ItemAgenda, type ItemListaEspera } from '../../lib/tipos';
+import { BadgeStatus, Carregando, Erro, Modal, Vazio } from '../../components/ui';
 import { DetalheAgendamento } from './DetalheAgendamento';
 import { NovoAgendamento } from './NovoAgendamento';
 
@@ -21,6 +22,7 @@ export function Agenda() {
   const [aberto, setAberto] = useState<ItemAgenda | null>(null);
   const [novo, setNovo] = useState(false);
   const [mostrarCancelados, setMostrarCancelados] = useState(false);
+  const [verEspera, setVerEspera] = useState(false);
 
   const profs = useProfissionais(barbearia.id);
   const chave = ['agenda', barbearia.id, data];
@@ -32,9 +34,16 @@ export function Agenda() {
       ) as ItemAgenda[],
   });
 
+  const espera = useQuery({
+    queryKey: ['lista_espera', barbearia.id, data],
+    queryFn: async () =>
+      ou(await supabase.rpc('lista_espera_dia', { p_barbearia: barbearia.id, p_data: data })) as ItemListaEspera[],
+  });
+
   // atualiza sozinho quando alguém agenda/cancela (inclusive pela página pública)
   useMudancasRealtime('agendamentos', barbearia.id, () => {
     qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] });
+    qc.invalidateQueries({ queryKey: ['lista_espera', barbearia.id] });
   });
 
   // colunas: dono vê todos os profissionais ativos; colaborador só ele mesmo
@@ -76,6 +85,11 @@ export function Agenda() {
         <small className="suave">
           {ativos.length} atendimento{ativos.length === 1 ? '' : 's'} · {moeda(previsto)} previsto
         </small>
+        {(espera.data ?? []).length > 0 && (
+          <button className="btn btn-pequeno" onClick={() => setVerEspera(true)}>
+            ⏳ Lista de espera ({espera.data!.length})
+          </button>
+        )}
         <label className="check" style={{ minHeight: 0, fontSize: '0.85rem' }}>
           <input type="checkbox" checked={mostrarCancelados} onChange={(e) => setMostrarCancelados(e.target.checked)} />
           cancelados
@@ -118,8 +132,15 @@ export function Agenda() {
                       </div>
                       <div className="evento-nome"><strong>{a.cliente_nome}</strong></div>
                       <small className="suave">
-                        {a.servicos} · {moeda(a.valor_total_centavos)}{a.origem === 'balcao' ? ' · balcão' : ''}
+                        {a.servicos} · {moeda(a.valor_total_centavos)}
+                        {a.origem === 'balcao' ? ' · balcão' : a.origem === 'fila' ? ' · fila' : ''}
+                        {a.forma_pagamento === 'plano' ? ' · plano' : ''}
                       </small>
+                      {a.sinal_centavos > 0 && a.status !== 'concluido' && a.status !== 'cancelado' && (
+                        <small className={a.sinal_pago_em ? 'valor-entrada' : 'valor-saida'} style={{ display: 'block' }}>
+                          {a.sinal_pago_em ? '✓ sinal pago' : '⚠ sinal pendente'} ({moeda(a.sinal_centavos)})
+                        </small>
+                      )}
                     </button>
                   ))
                 )}
@@ -136,6 +157,15 @@ export function Agenda() {
         aoFechar={() => setAberto(null)}
         aoMudar={() => qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] })}
       />
+      <Modal titulo={`Lista de espera · ${dataPorExtenso(data)}`} aberto={verEspera} aoFechar={() => setVerEspera(false)}>
+        <ListaEspera
+          itens={espera.data ?? []}
+          nomeProf={(id) => profs.data?.find((p) => p.id === id)?.nome}
+          mensagem={(nome) => mensagemVagaAberta(nome, barbearia.nome, dataPorExtenso(data), urlDoApp(`/b/${barbearia.slug}`))}
+          aoMudar={() => qc.invalidateQueries({ queryKey: ['lista_espera', barbearia.id] })}
+        />
+      </Modal>
+
       <NovoAgendamento
         aberto={novo}
         dataInicial={data}
@@ -146,6 +176,60 @@ export function Agenda() {
           qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] });
         }}
       />
+    </div>
+  );
+}
+
+function ListaEspera({
+  itens, nomeProf, mensagem, aoMudar,
+}: {
+  itens: ItemListaEspera[];
+  nomeProf: (id: string) => string | undefined;
+  mensagem: (nome: string) => string;
+  aoMudar: () => void;
+}) {
+  const [erro, setErro] = useState<string | null>(null);
+  const marcar = async (id: string, status: string) => {
+    setErro(null);
+    const { error } = await supabase.rpc('marcar_lista_espera', { p_id: id, p_status: status });
+    if (error) return setErro(mensagemErro(error));
+    aoMudar();
+  };
+
+  if (itens.length === 0) return <Vazio>Ninguém esperando neste dia.</Vazio>;
+  return (
+    <div className="pilha">
+      <small className="suave">Abriu um horário? Avise pela ordem de chegada na lista.</small>
+      <ul className="lista">
+        {itens.map((l) => (
+          <li key={l.id} className="item-lista" style={{ alignItems: 'flex-start' }}>
+            <span style={{ minWidth: 0 }}>
+              <strong>{l.cliente_nome}</strong>
+              {l.status === 'avisado' && <span className="badge badge-confirmado" style={{ marginLeft: 6 }}>avisado</span>}
+              <br />
+              <small className="suave">
+                {ROTULO_TURNO[l.turno]}
+                {l.servicos ? ` · ${l.servicos}` : ''}
+                {l.profissional_id ? ` · com ${nomeProf(l.profissional_id)}` : ''}
+              </small>
+            </span>
+            <span className="linha" style={{ justifyContent: 'flex-end' }}>
+              <a
+                className="btn btn-pequeno"
+                href={linkWhatsapp(l.cliente_whatsapp, mensagem(l.cliente_nome))}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => l.status === 'aguardando' && marcar(l.id, 'avisado')}
+                aria-label={`Avisar ${formatarWhatsapp(l.cliente_whatsapp)}`}
+              >
+                💬 Avisar
+              </a>
+              <button className="btn btn-pequeno btn-fantasma" onClick={() => marcar(l.id, 'cancelado')} aria-label="Tirar da lista">✕</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Erro erro={erro} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { ou, supabase } from './supabase';
 import type {
-  Bloqueio, ClienteResumo, Comissao, HorarioTrabalho, Lancamento, Profissional, ProfissionalServico, Servico,
+  Avaliacao, Bloqueio, ClienteResumo, Comissao, EntradaFila, FotoPortfolio, HorarioTrabalho, Lancamento, Plano,
+  PlanoDoCliente, PlanoVendido, Profissional, ProfissionalServico, Servico,
 } from './tipos';
 import type { Assinatura } from './assinatura';
 
@@ -132,5 +133,73 @@ export function useAssinatura(barbeariaId: string | undefined) {
       ou(
         await supabase.from('assinaturas').select('*').eq('barbearia_id', barbeariaId!).maybeSingle(),
       ) as Assinatura | null,
+  });
+}
+
+// ---- Novidades: planos, fila, avaliações e fotos ----
+
+export function usePlanos(barbeariaId: string) {
+  return useQuery({
+    queryKey: ['planos', barbeariaId],
+    queryFn: async () =>
+      ou(
+        await supabase.from('planos').select('*').eq('barbearia_id', barbeariaId).order('ordem').order('preco_centavos'),
+      ) as Plano[],
+  });
+}
+
+export function usePlanosVendidos(barbeariaId: string) {
+  return useQuery({
+    queryKey: ['planos_vendidos', barbeariaId],
+    queryFn: async () =>
+      ou(await supabase.rpc('planos_vendidos', { p_barbearia: barbeariaId })) as PlanoVendido[],
+  });
+}
+
+/** Planos de um cliente (com usos). clienteId null = não busca. */
+export function usePlanosDoCliente(barbeariaId: string, clienteId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['planos_do_cliente', barbeariaId, clienteId],
+    enabled: Boolean(clienteId),
+    queryFn: async () =>
+      ou(await supabase.rpc('planos_do_cliente', { p_barbearia: barbeariaId, p_cliente: clienteId })) as PlanoDoCliente[],
+  });
+}
+
+/** Fila de um dia (a equipe toda vê) */
+export function useFila(barbeariaId: string, data: string) {
+  return useQuery({
+    queryKey: ['fila', barbeariaId, data],
+    queryFn: async () =>
+      ou(
+        await supabase.from('fila').select('*').eq('barbearia_id', barbeariaId).eq('data', data).order('created_at'),
+      ) as EntradaFila[],
+  });
+}
+
+export function useAvaliacoes(barbeariaId: string) {
+  return useQuery({
+    queryKey: ['avaliacoes', barbeariaId],
+    queryFn: async () =>
+      ou(
+        await supabase
+          .from('avaliacoes')
+          .select('*')
+          .eq('barbearia_id', barbeariaId)
+          .order('created_at', { ascending: false })
+          .limit(300),
+      ) as Avaliacao[],
+  });
+}
+
+/** Fotos do portfólio. profissionalId null = galeria da barbearia. */
+export function usePortfolio(barbeariaId: string, profissionalId: string | null) {
+  return useQuery({
+    queryKey: ['portfolio', barbeariaId, profissionalId],
+    queryFn: async () => {
+      let q = supabase.from('portfolio_fotos').select('*').eq('barbearia_id', barbeariaId);
+      q = profissionalId ? q.eq('profissional_id', profissionalId) : q.is('profissional_id', null);
+      return ou(await q.order('ordem').order('created_at', { ascending: false })) as FotoPortfolio[];
+    },
   });
 }

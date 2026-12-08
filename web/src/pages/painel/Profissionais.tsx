@@ -80,6 +80,9 @@ function ListaProfissionais() {
                     <span>
                       <strong>{p.nome}</strong>
                       {!p.ativo && <> <span className="badge">inativo</span></>}
+                      {p.modo_atendimento !== 'agenda' && (
+                        <> <span className="badge badge-confirmado">{p.modo_atendimento === 'fila' ? 'só fila' : 'agenda + fila'}</span></>
+                      )}
                       {p.bio && <><br /><small className="suave">{p.bio}</small></>}
                     </span>
                   </span>

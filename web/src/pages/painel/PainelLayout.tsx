@@ -108,9 +108,12 @@ export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): 
   if (ehDono) {
     return [
       { para: 'agenda', icone: '📅', rotulo: 'Agenda', principal: true },
+      { para: 'fila', icone: '🚶', rotulo: 'Fila', principal: true },
       { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
       { para: 'financeiro', icone: '💰', rotulo: 'Financeiro', principal: true },
-      { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: true },
+      { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: false },
+      { para: 'planos', icone: '🎟️', rotulo: 'Planos', principal: false },
+      { para: 'avaliacoes', icone: '⭐', rotulo: 'Avaliações', principal: false },
       { para: 'profissionais', icone: '💈', rotulo: 'Profissionais', principal: false },
       { para: 'servicos', icone: '✂️', rotulo: 'Serviços', principal: false },
       { para: 'equipe', icone: '👥', rotulo: 'Equipe', principal: false },
@@ -120,13 +123,16 @@ export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): 
   }
   return [
     { para: 'agenda', icone: '📅', rotulo: 'Minha agenda', principal: true },
+    { para: 'fila', icone: '🚶', rotulo: 'Fila', principal: true },
     { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
     ...(meuProfissionalId
       ? [
           { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: true },
-          { para: 'folgas', icone: '🏖️', rotulo: 'Folgas', principal: true },
+          { para: 'folgas', icone: '🏖️', rotulo: 'Folgas', principal: false },
+          { para: 'avaliacoes', icone: '⭐', rotulo: 'Avaliações', principal: false },
         ]
       : []),
+    { para: 'planos', icone: '🎟️', rotulo: 'Planos', principal: false },
   ];
 }
 

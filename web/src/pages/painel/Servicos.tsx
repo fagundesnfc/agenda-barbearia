@@ -7,6 +7,7 @@ import { useProfissionais, useServicos } from '../../lib/consultas';
 import { centavosParaCampo, duracao, lerMoeda, moeda } from '../../lib/formato';
 import type { Servico } from '../../lib/tipos';
 import { BotaoCopiar, Campo, Carregando, Erro, Modal, Vazio } from '../../components/ui';
+import { CampoFoto } from '../../components/Fotos';
 import { SoDono } from './PainelLayout';
 
 export function Servicos() {
@@ -54,7 +55,12 @@ function ListaServicos() {
                   style={{ width: '100%', background: 'none', border: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
                   onClick={() => setEditando(s)}
                 >
-                  <span>
+                  {s.foto_url ? (
+                    <img className="servico-foto servico-foto-pequena" src={s.foto_url} alt="" />
+                  ) : (
+                    <span className="servico-foto servico-foto-pequena servico-foto-vazia" aria-hidden="true">✂️</span>
+                  )}
+                  <span className="cresce">
                     <strong>{s.nome}</strong> {!s.ativo && <span className="badge">inativo</span>}
                     <br />
                     <small className="suave">{duracao(s.duracao_min)}{s.descricao ? ` · ${s.descricao}` : ''}</small>
@@ -135,7 +141,7 @@ function FormServico({
   );
 }
 
-type DadosServico = Pick<Servico, 'nome' | 'descricao' | 'preco_centavos' | 'duracao_min' | 'ativo' | 'ordem'>;
+type DadosServico = Pick<Servico, 'nome' | 'descricao' | 'preco_centavos' | 'duracao_min' | 'ativo' | 'ordem' | 'foto_url'>;
 
 function Formulario({
   s, aoSalvar, aoExcluir,
@@ -144,7 +150,9 @@ function Formulario({
   aoSalvar: (d: Omit<DadosServico, 'ordem'> & Partial<Pick<DadosServico, 'ordem'>>, todosFazem: boolean) => Promise<string | null>;
   aoExcluir?: () => Promise<string | null>;
 }) {
+  const { barbearia } = useBarbeariaAtual();
   const [nome, setNome] = useState(s?.nome ?? '');
+  const [foto, setFoto] = useState<string | null>(s?.foto_url ?? null);
   const [descricao, setDescricao] = useState(s?.descricao ?? '');
   const [preco, setPreco] = useState(s ? centavosParaCampo(s.preco_centavos) : '');
   const [dur, setDur] = useState(String(s?.duracao_min ?? 30));
@@ -162,7 +170,10 @@ function Formulario({
     if (!Number.isInteger(minutos) || minutos < 5) return setErro('Duração mínima de 5 minutos.');
     setSalvando(true);
     const msg = await aoSalvar(
-      { nome: nome.trim(), descricao: descricao.trim() || null, preco_centavos: centavos, duracao_min: minutos, ativo, ...(s ? { ordem } : {}) },
+      {
+        nome: nome.trim(), descricao: descricao.trim() || null, preco_centavos: centavos, duracao_min: minutos, ativo,
+        foto_url: foto, ...(s ? { ordem } : {}),
+      },
       todosFazem,
     );
     setSalvando(false);
@@ -171,6 +182,13 @@ function Formulario({
 
   return (
     <form className="pilha" onSubmit={enviar}>
+      <CampoFoto
+        barbeariaId={barbearia.id}
+        pasta="servicos"
+        url={foto}
+        aoMudar={setFoto}
+        rotulo="Foto do serviço (aparece na página)"
+      />
       <Campo rotulo="Nome"><input required minLength={2} value={nome} onChange={(e) => setNome(e.target.value)} /></Campo>
       <Campo rotulo="Descrição (opcional)"><input value={descricao} onChange={(e) => setDescricao(e.target.value)} /></Campo>
       <div className="grade-2" style={{ gridTemplateColumns: '1fr 1fr' }}>

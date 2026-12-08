@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
 import { mensagemErro, ou, supabase, urlDoApp } from '../../lib/supabase';
-import { useClientesResumo, useProfissionais } from '../../lib/consultas';
+import { useClientesResumo, usePlanos, usePlanosDoCliente, useProfissionais } from '../../lib/consultas';
+import { VenderPlano } from './Planos';
 import {
   formatarWhatsapp, linkWhatsapp, mascaraTelefone, moeda, normalizarWhatsapp,
 } from '../../lib/formato';
@@ -177,6 +178,9 @@ function DetalheCliente({
   const tz = barbearia.timezone;
   const hoje = hojeNoFuso(tz);
   const profs = useProfissionais(barbearia.id);
+  const planosCliente = usePlanosDoCliente(barbearia.id, cliente?.id);
+  const planos = usePlanos(barbearia.id);
+  const [vendendo, setVendendo] = useState(false);
   const historico = useQuery({
     queryKey: ['historico_cliente', cliente?.id],
     enabled: Boolean(cliente),
@@ -233,6 +237,46 @@ function DetalheCliente({
           <FormCliente key={c.id} cliente={c} aoSalvar={aoFechar} />
         ) : (
           c.observacoes && <div className="alerta alerta-info">{c.observacoes}</div>
+        )}
+
+        {((planosCliente.data ?? []).length > 0 || (planos.data ?? []).some((p) => p.ativo)) && (
+          <>
+            <div className="linha-entre">
+              <h3 style={{ margin: 0 }}>Planos</h3>
+              {(planos.data ?? []).some((p) => p.ativo) && (
+                <button className="btn btn-pequeno" onClick={() => setVendendo(true)}>Vender plano</button>
+              )}
+            </div>
+            {(planosCliente.data ?? []).filter((p) => p.status === 'ativo').slice(0, 4).map((p) => (
+              <div key={p.id} className="linha-entre card card-plano" style={{ padding: 10 }}>
+                <span>
+                  <strong>{p.nome}</strong>
+                  <br />
+                  <small className="suave">
+                    {p.usos_total == null ? `${p.usos_feitos} uso(s)` : `${p.usos_total - p.usos_feitos} de ${p.usos_total} restantes`}
+                    {' · '}
+                    {p.fim < hoje ? 'vencido' : `até ${p.fim.split('-').reverse().slice(0, 2).join('/')}`}
+                  </small>
+                </span>
+                {ehDono && (
+                  <button
+                    className="btn btn-pequeno btn-fantasma"
+                    onClick={async () => {
+                      if (!window.confirm(`Cancelar o plano "${p.nome}"? Se ainda não foi usado, a entrada sai do caixa.`)) return;
+                      const { error } = await supabase.rpc('cancelar_plano_cliente', { p_cliente_plano: p.id });
+                      if (error) return window.alert(mensagemErro(error));
+                      planosCliente.refetch();
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+            ))}
+            {vendendo && (
+              <VenderPlano clienteId={c.id} aoFechar={() => { setVendendo(false); planosCliente.refetch(); }} />
+            )}
+          </>
         )}
 
         <h3 style={{ marginBottom: 0 }}>Histórico</h3>
