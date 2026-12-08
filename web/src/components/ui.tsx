@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ROTULO_STATUS, type StatusAgendamento } from '../lib/tipos';
+import { qrCodeSvg } from '../lib/qrcode';
 
 export function Carregando() {
   return <div className="carregando" role="status" aria-label="Carregando" />;
@@ -135,11 +136,15 @@ export function EscolherNota({ valor, aoMudar }: { valor: number; aoMudar: (n: n
   );
 }
 
-/**
- * QR Code de um link (para imprimir na porta, no balcão…).
- * Gerado pelo serviço público api.qrserver.com: o link do QR é público mesmo.
- */
+/** QR Code de um link ou código Pix, gerado no próprio aparelho (sem serviço de fora). */
 export function QrCode({ texto, tamanho = 220 }: { texto: string; tamanho?: number }) {
-  const src = `https://api.qrserver.com/v1/create-qr-code/?size=${tamanho}x${tamanho}&margin=8&data=${encodeURIComponent(texto)}`;
-  return <img className="qr" src={src} width={tamanho} height={tamanho} alt="QR Code" loading="lazy" />;
+  const src = useMemo(() => {
+    try {
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrCodeSvg(texto))}`;
+    } catch {
+      return null;
+    }
+  }, [texto]);
+  if (!src) return null;
+  return <img className="qr" src={src} width={tamanho} height={tamanho} alt="QR Code" />;
 }
