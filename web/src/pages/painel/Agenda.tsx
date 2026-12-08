@@ -9,6 +9,7 @@ import { mensagemVagaAberta } from '../../lib/fila';
 import { capitalizar, dataPorExtenso, hojeNoFuso, horaNoFuso, somarDias } from '../../lib/tz';
 import { ROTULO_TURNO, type ItemAgenda, type ItemListaEspera } from '../../lib/tipos';
 import { BadgeStatus, Carregando, Erro, Modal, Vazio } from '../../components/ui';
+import { ResumoDoDia } from '../../components/ResumoDoDia';
 import { DetalheAgendamento } from './DetalheAgendamento';
 import { NovoAgendamento } from './NovoAgendamento';
 
@@ -44,6 +45,7 @@ export function Agenda() {
   useMudancasRealtime('agendamentos', barbearia.id, () => {
     qc.invalidateQueries({ queryKey: ['agenda', barbearia.id] });
     qc.invalidateQueries({ queryKey: ['lista_espera', barbearia.id] });
+    qc.invalidateQueries({ queryKey: ['comissoes', barbearia.id] });
   });
 
   // colunas: dono vê todos os profissionais ativos; colaborador só ele mesmo
@@ -73,6 +75,10 @@ export function Agenda() {
         </div>
         <button className="btn btn-primario" onClick={() => setNovo(true)}>+ Agendar</button>
       </div>
+
+      {meuProfissionalId && data === hoje && (
+        <ResumoDoDia profissionalId={meuProfissionalId} agendaDeHoje={agenda.data ?? []} />
+      )}
 
       <div className="linha" style={{ flexWrap: 'nowrap' }}>
         <button className="btn btn-pequeno" onClick={() => setData(somarDias(data, -1))} aria-label="Dia anterior">←</button>
