@@ -223,7 +223,7 @@ export function Agendar() {
 
             {aba === 'servicos' && (
               <section className="pilha">
-                {agendaOnline ? (
+                {b.servicos.length === 0 ? null : agendaOnline ? (
                   <p className="suave" style={{ margin: 0 }}>Escolha um ou mais serviços para ver os horários.</p>
                 ) : (
                   <div className="alerta alerta-info">
