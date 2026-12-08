@@ -339,8 +339,12 @@ function IniciarAtendimento({ f, aoFechar, aoIniciar }: { f: EntradaFila; aoFech
   };
 
   return (
-    <Modal titulo={`Atender ${f.nome}`} aberto aoFechar={aoFechar}>
+    <Modal titulo="Iniciar atendimento" aberto aoFechar={aoFechar}>
       <div className="pilha">
+        <div className="card card-plano">
+          <small className="suave">Cliente</small>
+          <strong style={{ display: 'block', fontSize: '1.1rem', textTransform: 'capitalize' }}>{f.nome}</strong>
+        </div>
         <Campo rotulo="Profissional">
           <select value={prof ?? ''} onChange={(e) => setProf(e.target.value)}>
             <option value="" disabled>Escolha</option>
