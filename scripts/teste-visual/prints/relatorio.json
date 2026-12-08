@@ -1,0 +1,67 @@
+{
+  "base": "https://fagundesnfc.github.io/agenda-barbearia",
+  "slug": "barbearia-teste-2",
+  "passos": [
+    {
+      "nome": "vitrine",
+      "arquivo": "prints/01-vitrine.png",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/b/barbearia-teste-2"
+    },
+    {
+      "nome": "agendar",
+      "obs": "sem serviço clicável (agendamento online desligado?)"
+    },
+    {
+      "nome": "falhou-fila",
+      "arquivo": "prints/02-falhou-fila.png",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/b/barbearia-teste-2/fila"
+    },
+    {
+      "nome": "fila-link-invalido",
+      "arquivo": "prints/03-fila-link-invalido.png",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/f/00000000-0000-4000-8000-000000000000"
+    },
+    {
+      "nome": "agendamento-link-invalido",
+      "arquivo": "prints/04-agendamento-link-invalido.png",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/a/00000000-0000-4000-8000-000000000000"
+    },
+    {
+      "nome": "entrar",
+      "arquivo": "prints/05-entrar.png",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/entrar"
+    }
+  ],
+  "erros": [
+    {
+      "tipo": "console",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/b/barbearia-teste-2",
+      "msg": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "tipo": "console",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/b/barbearia-teste-2/fila",
+      "msg": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "tipo": "passo",
+      "passo": "fila",
+      "msg": "TimeoutError: locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator('h1').first() to be visible\n"
+    },
+    {
+      "tipo": "console",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/f/00000000-0000-4000-8000-000000000000",
+      "msg": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "tipo": "console",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/a/00000000-0000-4000-8000-000000000000",
+      "msg": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "tipo": "console",
+      "url": "https://fagundesnfc.github.io/agenda-barbearia/entrar",
+      "msg": "Failed to load resource: the server responded with a status of 404 ()"
+    }
+  ]
+}
