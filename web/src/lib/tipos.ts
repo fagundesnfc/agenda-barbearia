@@ -28,6 +28,9 @@ export interface Barbearia {
   pix_chave: string | null;
   pix_nome: string | null;
   pix_cidade: string | null;
+  /** sinal para entrar na fila pelo link (usa a mesma chave Pix) */
+  sinal_fila_tipo: TipoSinal;
+  sinal_fila_valor: number;
 }
 
 export type TipoSinal = 'nenhum' | 'percentual' | 'fixo';
@@ -341,7 +344,7 @@ export const ROTULO_STATUS: Record<StatusAgendamento, string> = {
 
 // ---- Fila por ordem de chegada ----
 
-export type StatusFila = 'aguardando' | 'chamado' | 'em_atendimento' | 'atendido' | 'saiu';
+export type StatusFila = 'aguardando_sinal' | 'aguardando' | 'chamado' | 'em_atendimento' | 'atendido' | 'saiu';
 
 export interface EntradaFila {
   id: string;
@@ -359,12 +362,15 @@ export interface EntradaFila {
   agendamento_id: string | null;
   chamado_em: string | null;
   created_at: string;
+  sinal_centavos: number;
+  sinal_pago_em: string | null;
 }
 
 export interface FilaPublica {
   aberta: boolean;
   aguardando: number;
   estimativa_min: number;
+  sinal: { tipo: Exclude<TipoSinal, 'nenhum'>; valor: number } | null;
   barbeiros: { id: string; nome: string; foto_url: string | null }[];
 }
 
@@ -388,6 +394,13 @@ export interface MinhaVezFila {
     cor_primaria: string;
     logo_url: string | null;
   };
+  sinal: {
+    valor_centavos: number;
+    pago: boolean;
+    pix_chave: string | null;
+    pix_nome: string | null;
+    pix_cidade: string | null;
+  } | null;
 }
 
 // ---- Lista de espera ----

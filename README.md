@@ -194,6 +194,10 @@ Rode `…000500_pix_profissional.sql` e `…000600_convites.sql` no SQL Editor. 
 - Link de convidadas: o que aparece em `select * from public.links_convite;`
 - Novo convite: `insert into public.convites_assinatura (descricao, limite) values ('Turma 2', 10);`
 
+### Sinal para entrar na fila
+
+Rode `…20261210000100_sinal_fila.sql` no SQL Editor (uma vez). Depois, em **Configurações → Sinal via Pix → Para entrar na fila**, a barbearia escolhe: sem sinal, % do valor ou valor fixo (usa a mesma chave Pix). Quem entra pela fila do link fica em **Esperando o Pix** até a equipe tocar em **Recebi o Pix** (ou **Liberar sem sinal**) na tela da Fila; a ordem conta a partir daí. Quem é colocado pelo balcão não paga sinal.
+
 ## 2. Rodar localmente
 
 Precisa de Node.js 20 ou mais novo.
