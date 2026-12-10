@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { mensagemErro, ou, supabase } from '../../lib/supabase';
-import { duracao, linkWhatsapp, mascaraTelefone, normalizarWhatsapp } from '../../lib/formato';
+import { duracao, linkWhatsapp, mascaraTelefone, moeda, normalizarWhatsapp } from '../../lib/formato';
 import { horaNoFuso } from '../../lib/tz';
 import { textoEspera, textoPessoas } from '../../lib/fila';
 import type { BarbeariaPublica, FilaPublica, MinhaVezFila } from '../../lib/tipos';
-import { Avatar, Carregando, Erro } from '../../components/ui';
+import { pixCopiaECola } from '../../lib/pix';
+import { Avatar, BotaoCopiar, Carregando, Erro, QrCode } from '../../components/ui';
 import { clienteSalvo, salvarCliente } from './Agendar';
 
 /** Entrar na fila por ordem de chegada: /b/:slug/fila */
@@ -52,8 +53,18 @@ export function EntrarFila() {
   }
   const f = fila.data;
 
+  // sinal para entrar na fila (a barbearia confirma o Pix e aí a vaga vale)
+  const totalServicos = b.servicos.filter((s) => servicos.includes(s.id)).reduce((t, s) => t + s.preco_centavos, 0);
+  const servicoObrigatorio = f.sinal?.tipo === 'percentual';
+  const sinal = !f.sinal
+    ? 0
+    : f.sinal.tipo === 'percentual'
+      ? Math.round((totalServicos * f.sinal.valor) / 100)
+      : totalServicos > 0 ? Math.min(f.sinal.valor, totalServicos) : f.sinal.valor;
+
   const entrar = async () => {
     const tel = normalizarWhatsapp(whatsapp);
+    if (servicoObrigatorio && servicos.length === 0) return setErro('Escolha o que vai fazer.');
     if (nome.trim().length < 2) return setErro('Informe seu nome.');
     if (!tel) return setErro('Informe um WhatsApp válido, com DDD.');
     setEnviando(true);
@@ -113,7 +124,7 @@ export function EntrarFila() {
 
             {b.servicos.length > 0 && (
               <section>
-                <h2>O que vai fazer? <small className="suave">(opcional)</small></h2>
+                <h2>O que vai fazer? {!servicoObrigatorio && <small className="suave">(opcional)</small>}</h2>
                 <div className="abas" style={{ flexWrap: 'wrap' }}>
                   {b.servicos.map((s) => (
                     <button
@@ -123,7 +134,7 @@ export function EntrarFila() {
                       aria-pressed={servicos.includes(s.id)}
                       onClick={() => setServicos((a) => (a.includes(s.id) ? a.filter((x) => x !== s.id) : [...a, s.id]))}
                     >
-                      {s.nome} · {duracao(s.duracao_min)}
+                      {s.nome} · {f.sinal ? moeda(s.preco_centavos) : duracao(s.duracao_min)}
                     </button>
                   ))}
                 </div>
@@ -145,9 +156,16 @@ export function EntrarFila() {
               />
               <small className="suave">A barbearia pode te chamar por aqui quando chegar sua vez.</small>
             </label>
+            {f.sinal && (
+              <div className="alerta alerta-info">
+                Para entrar na fila, a barbearia pede um sinal
+                {sinal > 0 ? <> de <strong>{moeda(sinal)}</strong></> : ' (escolha o serviço para ver o valor)'} via Pix.
+                Sua vaga vale a partir da confirmação do Pix, e o sinal é descontado no atendimento.
+              </div>
+            )}
             <Erro erro={erro} />
             <button className="btn btn-primario btn-bloco" disabled={enviando} onClick={entrar}>
-              {enviando ? 'Entrando…' : 'Entrar na fila'}
+              {enviando ? 'Entrando…' : f.sinal ? 'Entrar e pagar o sinal' : 'Entrar na fila'}
             </button>
           </>
         )}
@@ -221,6 +239,16 @@ export function MinhaVez() {
       </header>
 
       <main className="container pilha" style={{ textAlign: 'center' }}>
+        {v.status === 'aguardando_sinal' && v.sinal && (
+          <>
+            <h1 style={{ marginTop: 16 }}>Falta só o sinal, {primeiro}</h1>
+            <p className="suave" style={{ margin: 0 }}>
+              Pague o Pix abaixo. Assim que a barbearia confirmar, você entra na fila e esta página mostra sua posição.
+            </p>
+            <SinalFila v={v} token={token} />
+          </>
+        )}
+
         {v.status === 'aguardando' && (
           <>
             <p className="suave" style={{ marginTop: 16 }}>{primeiro}, você é o</p>
@@ -229,6 +257,7 @@ export function MinhaVez() {
               {v.a_frente === 0 ? <strong>Você é o próximo!</strong> : <>{textoPessoas(v.a_frente)} na sua frente</>}
             </p>
             <p className="suave">Espera estimada: <strong>{textoEspera(v.estimativa_min)}</strong></p>
+            {v.sinal?.pago && <div className="alerta alerta-sucesso">Sinal de {moeda(v.sinal.valor_centavos)} recebido. ✓</div>}
             <div className="alerta alerta-info" style={{ textAlign: 'left' }}>
               Deixe esta página aberta: ela atualiza sozinha. Quando chegar sua vez, o celular vibra.
             </div>
@@ -270,7 +299,7 @@ export function MinhaVez() {
         </div>
 
         <Erro erro={erro} />
-        {(v.status === 'aguardando' || v.status === 'chamado') && (
+        {(v.status === 'aguardando_sinal' || v.status === 'aguardando' || v.status === 'chamado') && (
           <button className="btn btn-perigo btn-bloco" onClick={sair}>Sair da fila</button>
         )}
         {v.barbearia.telefone && (
@@ -282,6 +311,40 @@ export function MinhaVez() {
           <Link className="btn btn-bloco" to={`/b/${v.barbearia.slug}`}>Voltar para a barbearia</Link>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Pix do sinal da fila: código copia e cola + QR, direto para a conta da barbearia */
+function SinalFila({ v, token }: { v: MinhaVezFila; token: string }) {
+  const s = v.sinal!;
+  if (!s.pix_chave) return null;
+  const codigo = pixCopiaECola({
+    chave: s.pix_chave,
+    nome: s.pix_nome ?? v.barbearia.nome,
+    cidade: s.pix_cidade ?? 'BRASIL',
+    valorCentavos: s.valor_centavos,
+    identificador: token.replace(/-/g, '').slice(0, 20),
+  });
+  const comprovante = `Oi! Paguei o sinal de ${moeda(s.valor_centavos)} para entrar na fila de hoje (${v.nome}).`;
+
+  return (
+    <div className="card pilha sinal-pix" style={{ textAlign: 'left' }}>
+      <div className="linha-entre">
+        <strong>Sinal via Pix</strong>
+        <strong className="num">{moeda(s.valor_centavos)}</strong>
+      </div>
+      <small className="suave">O pagamento vai direto para a barbearia; o resto você paga no atendimento.</small>
+      <div style={{ textAlign: 'center' }}><QrCode texto={codigo} tamanho={200} /></div>
+      <div className="link-publico">
+        <span className="cresce" style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{codigo}</span>
+      </div>
+      <BotaoCopiar texto={codigo} rotulo="Copiar código Pix" />
+      {v.barbearia.telefone && (
+        <a className="btn btn-pequeno btn-fantasma" href={linkWhatsapp(v.barbearia.telefone, comprovante)} target="_blank" rel="noreferrer">
+          Enviar comprovante no WhatsApp
+        </a>
+      )}
     </div>
   );
 }

@@ -5,13 +5,14 @@ import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
 import { mensagemErro, supabase, urlDoApp } from '../../lib/supabase';
 import { useFila, useProfissionais, useProfissionalServicos, useServicos } from '../../lib/consultas';
 import { useMudancasRealtime } from '../../lib/realtime';
-import { formatarWhatsapp, linkWhatsapp, mascaraTelefone } from '../../lib/formato';
+import { formatarWhatsapp, linkWhatsapp, mascaraTelefone, moeda } from '../../lib/formato';
 import { hojeNoFuso, horaNoFuso } from '../../lib/tz';
 import { mensagemSuaVez, textoEspera } from '../../lib/fila';
 import { ROTULO_MODO, type EntradaFila, type ModoAtendimento, type Profissional } from '../../lib/tipos';
 import { BotaoCopiar, Campo, Carregando, Erro, Modal, QrCode, Vazio } from '../../components/ui';
 
 const ROTULO_STATUS_FILA: Record<EntradaFila['status'], string> = {
+  aguardando_sinal: 'Esperando o Pix',
   aguardando: 'Aguardando',
   chamado: 'Chamado',
   em_atendimento: 'Em atendimento',
@@ -46,6 +47,7 @@ export function Fila() {
 
   const lista = fila.data ?? [];
   const ativos = lista.filter((f) => f.status === 'aguardando' || f.status === 'chamado' || f.status === 'em_atendimento');
+  const esperandoPix = lista.filter((f) => f.status === 'aguardando_sinal');
   const aguardando = lista.filter((f) => f.status === 'aguardando');
   const encerrados = lista.filter((f) => f.status === 'atendido' || f.status === 'saiu');
   const atendemFila = (profs.data ?? []).filter((p) => p.ativo && p.modo_atendimento !== 'agenda');
@@ -104,6 +106,52 @@ export function Fila() {
 
       <Erro erro={erro} />
 
+      {esperandoPix.length > 0 && (
+        <section className="card pilha sinal-pix">
+          <div>
+            <strong>Esperando o Pix do sinal ({esperandoPix.length})</strong>
+            <br />
+            <small className="suave">Entram na fila quando você confirma o Pix (a vaga conta a partir daí).</small>
+          </div>
+          <ul className="lista">
+            {esperandoPix.map((f) => (
+              <li key={f.id} className="item-lista" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <span className="cresce">
+                  <strong>{f.nome}</strong> · {moeda(f.sinal_centavos)}
+                  <br />
+                  <small className="suave">
+                    entrou {horaNoFuso(f.created_at, tz)}
+                    {f.servico_ids.length ? ` · ${nomesServicos(f.servico_ids)}` : ''}
+                  </small>
+                </span>
+                <span className="linha">
+                  <button className="btn btn-pequeno btn-primario" onClick={() => chamar('marcar_sinal_fila', { p_id: f.id, p_pago: true })}>
+                    Recebi o Pix
+                  </button>
+                  <button
+                    className="btn btn-pequeno"
+                    onClick={() => window.confirm(`Colocar ${f.nome} na fila sem o sinal?`) && chamar('atualizar_fila', { p_id: f.id, p_status: 'aguardando' })}
+                  >
+                    Liberar sem sinal
+                  </button>
+                  <button
+                    className="btn btn-pequeno btn-fantasma"
+                    onClick={() => window.confirm(`Tirar ${f.nome}?`) && chamar('atualizar_fila', { p_id: f.id, p_status: 'saiu' })}
+                  >
+                    Tirar
+                  </button>
+                  {f.whatsapp && (
+                    <a className="btn btn-pequeno btn-fantasma" href={linkWhatsapp(f.whatsapp)} target="_blank" rel="noreferrer">
+                      💬 {formatarWhatsapp(f.whatsapp)}
+                    </a>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {fila.isLoading ? (
         <Carregando />
       ) : fila.error ? (
@@ -131,6 +179,11 @@ export function Fila() {
                     {f.profissional_id ? ` · prefere ${nomeProf(f.profissional_id)}` : ''}
                     {f.atendido_por && f.status !== 'aguardando' ? ` · com ${nomeProf(f.atendido_por)}` : ''}
                   </small>
+                  {f.sinal_centavos > 0 && f.status !== 'em_atendimento' && (
+                    <small className={f.sinal_pago_em ? 'valor-entrada' : 'valor-saida'} style={{ display: 'block' }}>
+                      {f.sinal_pago_em ? `✓ sinal pago (${moeda(f.sinal_centavos)})` : `liberado sem sinal`}
+                    </small>
+                  )}
                   <div className="linha" style={{ marginTop: 8 }}>
                     {f.status === 'aguardando' && (
                       <button className="btn btn-pequeno" onClick={() => chamar('chamar_fila', { p_id: f.id, p_profissional: null })}>

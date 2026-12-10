@@ -189,6 +189,9 @@ function FormSinal({ b, aoSalvar }: { b: Barbearia; aoSalvar: () => Promise<unkn
   const [tipo, setTipo] = useState<TipoSinal>(b.sinal_tipo);
   const [percentual, setPercentual] = useState(String(b.sinal_tipo === 'percentual' ? b.sinal_valor : 30));
   const [fixo, setFixo] = useState(b.sinal_tipo === 'fixo' ? centavosParaCampo(b.sinal_valor) : '20,00');
+  const [tipoFila, setTipoFila] = useState<TipoSinal>(b.sinal_fila_tipo ?? 'nenhum');
+  const [percentualFila, setPercentualFila] = useState(String(b.sinal_fila_tipo === 'percentual' ? b.sinal_fila_valor : 30));
+  const [fixoFila, setFixoFila] = useState(b.sinal_fila_tipo === 'fixo' ? centavosParaCampo(b.sinal_fila_valor) : '10,00');
   const [chave, setChave] = useState(b.pix_chave ?? '');
   const [nome, setNome] = useState(b.pix_nome ?? b.nome.slice(0, 25));
   const [cidade, setCidade] = useState(b.pix_cidade ?? '');
@@ -200,22 +203,32 @@ function FormSinal({ b, aoSalvar }: { b: Barbearia; aoSalvar: () => Promise<unkn
     e.preventDefault();
     setErro(null);
     setOk(false);
-    let valor = 0;
-    if (tipo === 'percentual') {
-      valor = Number(percentual);
-      if (!Number.isInteger(valor) || valor < 1 || valor > 100) return setErro('Porcentagem de 1 a 100.');
-    } else if (tipo === 'fixo') {
-      const c = lerMoeda(fixo);
-      if (c == null || c <= 0) return setErro('Valor do sinal inválido.');
-      valor = c;
+    const lerValor = (t: TipoSinal, pct: string, fx: string, onde: string): number | string => {
+      if (t === 'percentual') {
+        const v = Number(pct);
+        return Number.isInteger(v) && v >= 1 && v <= 100 ? v : `Porcentagem ${onde} de 1 a 100.`;
+      }
+      if (t === 'fixo') {
+        const c = lerMoeda(fx);
+        return c != null && c > 0 ? c : `Valor do sinal ${onde} inválido.`;
+      }
+      return 0;
+    };
+    const valor = lerValor(tipo, percentual, fixo, 'do agendamento');
+    if (typeof valor === 'string') return setErro(valor);
+    const valorFila = lerValor(tipoFila, percentualFila, fixoFila, 'da fila');
+    if (typeof valorFila === 'string') return setErro(valorFila);
+    if ((tipo !== 'nenhum' || tipoFila !== 'nenhum') && !chave.trim()) {
+      return setErro('Informe a chave Pix que vai receber o sinal.');
     }
-    if (tipo !== 'nenhum' && !chave.trim()) return setErro('Informe a chave Pix que vai receber o sinal.');
     setSalvando(true);
     const { error } = await supabase
       .from('barbearias')
       .update({
         sinal_tipo: tipo,
         sinal_valor: valor,
+        sinal_fila_tipo: tipoFila,
+        sinal_fila_valor: valorFila,
         pix_chave: chave.trim() || null,
         pix_nome: nome.trim().slice(0, 25) || null,
         pix_cidade: cidade.trim().slice(0, 15) || null,
@@ -234,24 +247,26 @@ function FormSinal({ b, aoSalvar }: { b: Barbearia; aoSalvar: () => Promise<unkn
         Peça um sinal para garantir o horário e diminuir as faltas. O cliente paga pelo Pix direto para a sua conta;
         você marca “Recebi o Pix” no agendamento.
       </small>
-      <div className="abas">
-        {(['nenhum', 'percentual', 'fixo'] as TipoSinal[]).map((t) => (
-          <button key={t} type="button" className="aba" aria-pressed={tipo === t} onClick={() => setTipo(t)}>
-            {t === 'nenhum' ? 'Sem sinal' : t === 'percentual' ? '% do valor' : 'Valor fixo'}
-          </button>
-        ))}
-      </div>
-      {tipo !== 'nenhum' && (
+      <strong>No agendamento</strong>
+      <EscolhaSinal
+        tipo={tipo} setTipo={setTipo}
+        percentual={percentual} setPercentual={setPercentual}
+        fixo={fixo} setFixo={setFixo}
+        exemplo="corte"
+      />
+      <strong>Para entrar na fila</strong>
+      <small className="suave">
+        Quem entra na fila pelo link só ganha a vaga depois que você marca “Recebi o Pix” na tela da fila.
+        Quem você coloca pelo balcão não paga sinal.
+      </small>
+      <EscolhaSinal
+        tipo={tipoFila} setTipo={setTipoFila}
+        percentual={percentualFila} setPercentual={setPercentualFila}
+        fixo={fixoFila} setFixo={setFixoFila}
+        exemplo="fila"
+      />
+      {(tipo !== 'nenhum' || tipoFila !== 'nenhum') && (
         <>
-          {tipo === 'percentual' ? (
-            <Campo rotulo="Porcentagem do total" dica={`Ex.: corte de ${moeda(4500)} com ${percentual || 0}% = ${moeda(Math.round(4500 * (Number(percentual) || 0) / 100))}`}>
-              <input inputMode="numeric" value={percentual} onChange={(e) => setPercentual(e.target.value.replace(/\D/g, ''))} />
-            </Campo>
-          ) : (
-            <Campo rotulo="Valor do sinal (R$)" dica="Se o serviço custar menos, o sinal é o valor do serviço.">
-              <input inputMode="decimal" value={fixo} onChange={(e) => setFixo(e.target.value)} />
-            </Campo>
-          )}
           <Campo rotulo="Chave Pix" dica="CPF/CNPJ (só números), e-mail, celular com +55 (ex.: +5511987654321) ou chave aleatória.">
             <input value={chave} onChange={(e) => setChave(e.target.value)} autoCapitalize="none" />
           </Campo>
@@ -269,6 +284,46 @@ function FormSinal({ b, aoSalvar }: { b: Barbearia; aoSalvar: () => Promise<unkn
       {ok && <div className="alerta alerta-sucesso">Salvo ✓</div>}
       <button className="btn btn-primario" disabled={salvando}>Salvar</button>
     </form>
+  );
+}
+
+/** Sem sinal / % do valor / valor fixo */
+function EscolhaSinal(props: {
+  tipo: TipoSinal;
+  setTipo: (t: TipoSinal) => void;
+  percentual: string;
+  setPercentual: (v: string) => void;
+  fixo: string;
+  setFixo: (v: string) => void;
+  exemplo: 'corte' | 'fila';
+}) {
+  const { tipo, setTipo, percentual, setPercentual, fixo, setFixo, exemplo } = props;
+  const pct = Number(percentual) || 0;
+  return (
+    <>
+      <div className="abas">
+        {(['nenhum', 'percentual', 'fixo'] as TipoSinal[]).map((t) => (
+          <button key={t} type="button" className="aba" aria-pressed={tipo === t} onClick={() => setTipo(t)}>
+            {t === 'nenhum' ? 'Sem sinal' : t === 'percentual' ? '% do valor' : 'Valor fixo'}
+          </button>
+        ))}
+      </div>
+      {tipo === 'percentual' && (
+        <Campo
+          rotulo="Porcentagem do total"
+          dica={`Ex.: corte de ${moeda(4500)} com ${pct}% = ${moeda(Math.round((4500 * pct) / 100))}${
+            exemplo === 'fila' ? '. O cliente escolhe o serviço ao entrar na fila.' : ''
+          }`}
+        >
+          <input inputMode="numeric" value={percentual} onChange={(e) => setPercentual(e.target.value.replace(/\D/g, ''))} />
+        </Campo>
+      )}
+      {tipo === 'fixo' && (
+        <Campo rotulo="Valor do sinal (R$)" dica="Se o serviço custar menos, o sinal é o valor do serviço.">
+          <input inputMode="decimal" value={fixo} onChange={(e) => setFixo(e.target.value)} />
+        </Campo>
+      )}
+    </>
   );
 }
 
