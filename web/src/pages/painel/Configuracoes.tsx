@@ -10,7 +10,8 @@ import { apagarFoto } from '../../lib/fotos';
 import type { Barbearia, TipoSinal } from '../../lib/tipos';
 import { AdicionarFotos, CampoFoto, GradeFotos } from '../../components/Fotos';
 import { Bloqueios } from '../../components/Bloqueios';
-import { BotaoCopiar, Campo, Erro } from '../../components/ui';
+import { BotaoCopiar, Campo, Erro, Modal, QrCode } from '../../components/ui';
+import { qrCodeSvg } from '../../lib/qrcode';
 import { SoDono } from './PainelLayout';
 
 export function Configuracoes() {
@@ -20,6 +21,7 @@ export function Configuracoes() {
 function Conteudo() {
   const { barbearia, recarregar } = useBarbeariaAtual();
   const link = urlDoApp(`/b/${barbearia.slug}`);
+  const [mostrarQr, setMostrarQr] = useState(false);
 
   return (
     <div className="pilha" style={{ maxWidth: 720 }}>
@@ -33,6 +35,7 @@ function Conteudo() {
         </div>
         <div className="linha">
           <a className="btn btn-pequeno" href={link} target="_blank" rel="noreferrer">Abrir</a>
+          <button type="button" className="btn btn-pequeno" onClick={() => setMostrarQr(true)}>QR Code</button>
           <a
             className="btn btn-pequeno"
             href={`https://wa.me/?text=${encodeURIComponent(`Agende seu horário na ${barbearia.nome}: ${link}`)}`}
@@ -44,6 +47,25 @@ function Conteudo() {
         </div>
         <small className="suave">Coloque na bio do Instagram, no Google Meu Negócio e no status do WhatsApp.</small>
       </section>
+
+      <Modal titulo="QR Code da barbearia" aberto={mostrarQr} aoFechar={() => setMostrarQr(false)}>
+        <div className="pilha" style={{ textAlign: 'center' }}>
+          <p className="suave">
+            Imprima e cole no balcão, no espelho ou na porta. O cliente aponta a câmera e agenda um horário ou entra na fila.
+          </p>
+          <QrCode texto={link} tamanho={280} />
+          <strong>{barbearia.nome}</strong>
+          <small className="suave">Aponte a câmera para agendar ou entrar na fila</small>
+          <a
+            className="btn"
+            download={`qrcode-${barbearia.slug}.svg`}
+            href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrCodeSvg(link))}`}
+          >
+            Baixar imagem
+          </a>
+          <button type="button" className="btn" onClick={() => window.print()}>Imprimir</button>
+        </div>
+      </Modal>
 
       <FormBarbearia key={barbearia.id + barbearia.slug} b={barbearia} aoSalvar={recarregar} />
 
