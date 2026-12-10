@@ -198,6 +198,10 @@ Rode `…000500_pix_profissional.sql` e `…000600_convites.sql` no SQL Editor. 
 
 Rode `…20261210000100_sinal_fila.sql` no SQL Editor (uma vez). Depois, em **Configurações → Sinal via Pix → Para entrar na fila**, a barbearia escolhe: sem sinal, % do valor ou valor fixo (usa a mesma chave Pix). Quem entra pela fila do link fica em **Esperando o Pix** até a equipe tocar em **Recebi o Pix** (ou **Liberar sem sinal**) na tela da Fila; a ordem conta a partir daí. Quem é colocado pelo balcão não paga sinal.
 
+### Uma fila para cada barbeiro
+
+Rode `…20261210000200_fila_por_barbeiro.sql` no SQL Editor (uma vez). Cada barbeiro que atende por ordem de chegada passa a ter a sua fila: o cliente escolhe o barbeiro ao entrar (com um só, vai direto), a página mostra a fila de cada um e o painel separa as filas por barbeiro.
+
 ## 2. Rodar localmente
 
 Precisa de Node.js 20 ou mais novo.

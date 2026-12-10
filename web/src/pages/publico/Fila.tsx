@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { mensagemErro, ou, supabase } from '../../lib/supabase';
 import { duracao, linkWhatsapp, mascaraTelefone, moeda, normalizarWhatsapp } from '../../lib/formato';
@@ -17,7 +17,8 @@ export function EntrarFila() {
   const [nome, setNome] = useState(() => clienteSalvo().nome);
   const [whatsapp, setWhatsapp] = useState(() => clienteSalvo().whatsapp);
   const [servicos, setServicos] = useState<string[]>([]);
-  const [profissional, setProfissional] = useState<string | null>(null);
+  const [busca] = useSearchParams();
+  const [profissional, setProfissional] = useState<string | null>(() => busca.get('p'));
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -52,6 +53,11 @@ export function EntrarFila() {
     );
   }
   const f = fila.data;
+  // uma fila para cada barbeiro: com mais de um, o cliente escolhe
+  const variosBarbeiros = f.barbeiros.length > 1;
+  const barbeiroEscolhido = f.barbeiros.find((p) => p.id === profissional) ?? (variosBarbeiros ? null : f.barbeiros[0] ?? null);
+  const qtdFila = barbeiroEscolhido ? barbeiroEscolhido.aguardando ?? 0 : f.aguardando;
+  const esperaFila = barbeiroEscolhido ? barbeiroEscolhido.estimativa_min ?? 0 : f.estimativa_min;
 
   // sinal para entrar na fila (a barbearia confirma o Pix e aí a vaga vale)
   const totalServicos = b.servicos.filter((s) => servicos.includes(s.id)).reduce((t, s) => t + s.preco_centavos, 0);
@@ -64,13 +70,14 @@ export function EntrarFila() {
 
   const entrar = async () => {
     const tel = normalizarWhatsapp(whatsapp);
+    if (variosBarbeiros && !barbeiroEscolhido) return setErro('Escolha o barbeiro.');
     if (servicoObrigatorio && servicos.length === 0) return setErro('Escolha o que vai fazer.');
     if (nome.trim().length < 2) return setErro('Informe seu nome.');
     if (!tel) return setErro('Informe um WhatsApp válido, com DDD.');
     setEnviando(true);
     setErro(null);
     const { data, error } = await supabase.rpc('entrar_fila', {
-      p_slug: slug, p_nome: nome.trim(), p_whatsapp: tel, p_servicos: servicos, p_profissional: profissional,
+      p_slug: slug, p_nome: nome.trim(), p_whatsapp: tel, p_servicos: servicos, p_profissional: barbeiroEscolhido?.id ?? null,
     });
     setEnviando(false);
     if (error) return setErro(mensagemErro(error));
@@ -98,25 +105,34 @@ export function EntrarFila() {
           </div>
         ) : (
           <>
-            <div className="numeros">
-              <div className="numero"><small>Esperando</small><strong>{textoPessoas(f.aguardando)}</strong></div>
-              <div className="numero"><small>Espera estimada</small><strong>{textoEspera(f.estimativa_min)}</strong></div>
-            </div>
+            {(barbeiroEscolhido || !variosBarbeiros) && (
+              <div className="numeros">
+                <div className="numero">
+                  <small>{barbeiroEscolhido && variosBarbeiros ? `Fila do ${barbeiroEscolhido.nome}` : 'Esperando'}</small>
+                  <strong>{textoPessoas(qtdFila)}</strong>
+                </div>
+                <div className="numero"><small>Espera estimada</small><strong>{textoEspera(esperaFila)}</strong></div>
+              </div>
+            )}
             <p className="suave" style={{ margin: 0 }}>
               Entre na fila daqui e acompanhe sua vez pelo celular. Chegue na barbearia quando faltar pouco.
             </p>
 
-            {f.barbeiros.length > 1 && (
+            {variosBarbeiros && (
               <section>
-                <h2>Prefere alguém?</h2>
-                <button className="opcao" aria-pressed={profissional === null} onClick={() => setProfissional(null)}>
-                  <span className="avatar">★</span>
-                  <span className="cresce"><strong>O primeiro que estiver livre</strong><br /><small>Mais rápido</small></span>
-                </button>
+                <h2>Fila de qual barbeiro?</h2>
                 {f.barbeiros.map((p) => (
                   <button key={p.id} className="opcao" aria-pressed={profissional === p.id} onClick={() => setProfissional(p.id)}>
                     <Avatar nome={p.nome} foto={p.foto_url} />
-                    <span className="cresce"><strong>{p.nome}</strong></span>
+                    <span className="cresce">
+                      <strong>{p.nome}</strong>
+                      <br />
+                      <small>
+                        {(p.aguardando ?? 0) === 0
+                          ? 'Ninguém esperando'
+                          : `${textoPessoas(p.aguardando ?? 0)} · ${textoEspera(p.estimativa_min)}`}
+                      </small>
+                    </span>
                   </button>
                 ))}
               </section>
@@ -251,7 +267,9 @@ export function MinhaVez() {
 
         {v.status === 'aguardando' && (
           <>
-            <p className="suave" style={{ marginTop: 16 }}>{primeiro}, você é o</p>
+            <p className="suave" style={{ marginTop: 16 }}>
+              {primeiro}, {v.profissional_nome ? <>na fila do <strong>{v.profissional_nome}</strong> </> : ''}você é o
+            </p>
             <div className="posicao-fila">{v.posicao}º</div>
             <p style={{ fontSize: '1.1rem', margin: 0 }}>
               {v.a_frente === 0 ? <strong>Você é o próximo!</strong> : <>{textoPessoas(v.a_frente)} na sua frente</>}
