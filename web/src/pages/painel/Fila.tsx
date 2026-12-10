@@ -61,6 +61,17 @@ export function Fila() {
   );
   const link = urlDoApp(`/b/${barbearia.slug}/fila`);
 
+  // uma fila para cada barbeiro (a sua primeiro); entradas antigas sem barbeiro ficam à parte
+  const idsGrupos = [
+    ...atendemFila.map((p) => p.id),
+    ...ativos.map((f) => f.profissional_id).filter((id): id is string => id != null),
+  ].filter((id, i, a) => a.indexOf(id) === i)
+    .sort((a, b) => (a === meuProfissionalId ? -1 : b === meuProfissionalId ? 1 : 0));
+  const grupos = [
+    ...idsGrupos.map((id) => ({ id, nome: `Fila do ${nomeProf(id) ?? 'barbeiro'}`, itens: ativos.filter((f) => f.profissional_id === id) })),
+    { id: 'sem', nome: 'Sem barbeiro escolhido', itens: ativos.filter((f) => f.profissional_id == null) },
+  ].filter((g) => g.itens.length > 0 || atendemFila.some((p) => p.id === g.id));
+
   return (
     <div className="pilha" style={{ maxWidth: 820 }}>
       <div className="linha-entre">
@@ -121,6 +132,7 @@ export function Fila() {
                   <br />
                   <small className="suave">
                     entrou {horaNoFuso(f.created_at, tz)}
+                    {f.profissional_id ? ` · fila do ${nomeProf(f.profissional_id)}` : ''}
                     {f.servico_ids.length ? ` · ${nomesServicos(f.servico_ids)}` : ''}
                   </small>
                 </span>
@@ -159,9 +171,17 @@ export function Fila() {
       ) : ativos.length === 0 ? (
         <Vazio>Ninguém na fila agora.</Vazio>
       ) : (
+        grupos.map((g) => (
+        <section key={g.id} className="pilha">
+          <h2 style={{ margin: '8px 0 0' }}>
+            {g.nome} <small className="suave">· {g.itens.filter((f) => f.status === 'aguardando').length} aguardando</small>
+          </h2>
+          {g.itens.length === 0 ? (
+            <Vazio>Ninguém nesta fila.</Vazio>
+          ) : (
         <ol className="lista-fila">
-          {ativos.map((f) => {
-            const posicao = aguardando.indexOf(f) + 1;
+          {g.itens.map((f) => {
+            const posicao = g.itens.filter((x) => x.status === 'aguardando').indexOf(f) + 1;
             return (
               <li key={f.id} className={`item-fila fila-${f.status}`}>
                 <div className="item-fila-posicao">{f.status === 'aguardando' ? `${posicao}º` : f.status === 'chamado' ? '🔔' : '✂️'}</div>
@@ -176,7 +196,6 @@ export function Fila() {
                     chegou {horaNoFuso(f.created_at, tz)}
                     {f.origem === 'balcao' ? ' · balcão' : ' · pelo link'}
                     {f.servico_ids.length ? ` · ${nomesServicos(f.servico_ids)}` : ''}
-                    {f.profissional_id ? ` · prefere ${nomeProf(f.profissional_id)}` : ''}
                     {f.atendido_por && f.status !== 'aguardando' ? ` · com ${nomeProf(f.atendido_por)}` : ''}
                   </small>
                   {f.sinal_centavos > 0 && f.status !== 'em_atendimento' && (
@@ -225,6 +244,9 @@ export function Fila() {
             );
           })}
         </ol>
+          )}
+        </section>
+        ))
       )}
 
       {encerrados.length > 0 && (
@@ -311,11 +333,14 @@ function MeuModo({ p, aoMudar }: { p: Profissional; aoMudar: () => void }) {
 }
 
 function NovoNaFila({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFechar: () => void; aoCriar: () => void }) {
-  const { barbearia } = useBarbeariaAtual();
+  const { barbearia, meuProfissionalId } = useBarbeariaAtual();
   const profs = useProfissionais(barbearia.id);
+  const daFila = (profs.data ?? []).filter((p) => p.ativo && p.modo_atendimento !== 'agenda');
+  const opcoes = daFila.length ? daFila : (profs.data ?? []).filter((p) => p.ativo);
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [prof, setProf] = useState('');
+  const [escolhido, setProf] = useState('');
+  const prof = escolhido || (opcoes.length === 1 ? opcoes[0].id : opcoes.some((p) => p.id === meuProfissionalId) ? meuProfissionalId ?? '' : '');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -344,14 +369,14 @@ function NovoNaFila({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFechar: 
         <Campo rotulo="WhatsApp (opcional)" dica="Com o número, o atendimento entra no histórico do cliente.">
           <input value={whatsapp} inputMode="tel" onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(11) 98765-4321" />
         </Campo>
-        <Campo rotulo="Prefere alguém?">
+        <Campo rotulo="Fila de qual barbeiro?">
           <select value={prof} onChange={(e) => setProf(e.target.value)}>
-            <option value="">O primeiro livre</option>
-            {(profs.data ?? []).filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            <option value="" disabled>Escolha</option>
+            {opcoes.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
         </Campo>
         <Erro erro={erro} />
-        <button className="btn btn-primario btn-bloco" disabled={salvando || nome.trim().length < 2} onClick={salvar}>
+        <button className="btn btn-primario btn-bloco" disabled={salvando || nome.trim().length < 2 || !prof} onClick={salvar}>
           Colocar na fila
         </button>
       </div>

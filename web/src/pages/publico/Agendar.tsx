@@ -483,6 +483,29 @@ function Capa({ b }: { b: BarbeariaPublica }) {
 
 /** Situação da fila de agora, com botão para entrar */
 function CartaoFila({ slug, fila }: { slug: string; fila: FilaPublica | null }) {
+  // vários barbeiros: uma fila para cada um
+  if (fila && fila.barbeiros.length > 1) {
+    return (
+      <div className="card pilha cartao-fila" style={{ display: 'block' }}>
+        <small className="rotulo-vivo"><span className="ponto-vivo" /> Fila aberta agora · escolha o barbeiro</small>
+        {fila.barbeiros.map((p) => {
+          const qtd = p.aguardando ?? 0;
+          return (
+            <div key={p.id} className="linha" style={{ flexWrap: 'nowrap', gap: 12, marginTop: 10 }}>
+              <Avatar nome={p.nome} foto={p.foto_url} />
+              <div className="cresce" style={{ minWidth: 0 }}>
+                <strong style={{ display: 'block' }}>{p.nome}</strong>
+                <small className="suave">
+                  {qtd === 0 ? 'Ninguém esperando' : `${textoPessoas(qtd)} · espera de ${textoEspera(p.estimativa_min)}`}
+                </small>
+              </div>
+              <Link className="btn btn-primario btn-pequeno" to={`/b/${slug}/fila?p=${p.id}`}>Entrar</Link>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="card cartao-fila">
       <div className="cresce">

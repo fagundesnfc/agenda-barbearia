@@ -371,7 +371,8 @@ export interface FilaPublica {
   aguardando: number;
   estimativa_min: number;
   sinal: { tipo: Exclude<TipoSinal, 'nenhum'>; valor: number } | null;
-  barbeiros: { id: string; nome: string; foto_url: string | null }[];
+  /** cada barbeiro tem a sua fila (aguardando/estimativa só da fila dele) */
+  barbeiros: { id: string; nome: string; foto_url: string | null; aguardando?: number; estimativa_min?: number }[];
 }
 
 export interface MinhaVezFila {
