@@ -724,3 +724,65 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-hei
 .lp-marca-grande { width: 56px; height: 56px; font-size: 28px; border-radius: 16px; }
 .lp-rodape { background: var(--escuro); color: #a69e91; padding: 20px 0 calc(20px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .lp-rodape a { color: #d9d1c3; }
+
+/* =============================================================================
+   Início do painel (dashboard) · classes "dash-"
+   ============================================================================= */
+.dash-hoje { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-hoje-item {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; text-decoration: none; color: #f6f1e7;
+  background: linear-gradient(160deg, var(--escuro), var(--escuro-2)); border-radius: var(--raio); padding: 14px;
+}
+.dash-hoje-item small { color: #cfc6b6; font-size: 0.78rem; }
+.dash-hoje-item strong { font-size: 1.5rem; font-weight: 800; color: var(--primaria); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dash-hoje-item span { color: #a69e91; font-size: 0.78rem; }
+@media (max-width: 420px) { .dash-hoje-item strong { font-size: 1.05rem; white-space: nowrap; } .dash-hoje-item { padding: 12px 10px; } }
+
+.dash-grade { display: grid; gap: 14px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .dash-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .dash-grade-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dash-coluna > * + * { margin-top: 14px; }
+.dash-cartao { padding: 18px; }
+.dash-titulo { display: flex; align-items: center; gap: 8px; font-size: 1.08rem; margin: 0 0 2px; }
+.dash-destaque {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--primaria) 14%, var(--superficie)), var(--superficie));
+  border-color: color-mix(in srgb, var(--primaria) 40%, var(--borda));
+}
+
+.dash-receita { list-style: none; margin: 0; padding: 0; }
+.dash-receita li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.dash-receita li > span { display: flex; flex-direction: column; }
+.dash-receita small { font-size: 0.78rem; }
+.dash-cor-aviso { color: var(--aviso); }
+.dash-cor-info { color: var(--info); }
+.dash-cor-sucesso { color: var(--sucesso); }
+.dash-cor-primaria { color: var(--primaria); }
+.dash-total { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dash-total > span { display: flex; flex-direction: column; }
+.dash-total > strong { font-size: 1.35rem; font-weight: 800; }
+
+.dash-grande { display: flex; align-items: baseline; gap: 8px; }
+.dash-grande strong { font-size: 2.6rem; font-weight: 800; line-height: 1; color: var(--primaria); }
+.dash-grande span { color: var(--texto-suave); }
+.dash-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+.dash-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dash-mini li { display: flex; align-items: center; gap: 10px; }
+.dash-mini li .cresce { display: flex; flex-direction: column; }
+.dash-mini small { font-size: 0.8rem; }
+
+.dash-proximos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dash-proximos li {
+  border: 1px solid var(--borda); border-left: 4px solid var(--primaria); border-radius: 12px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.dash-proximos small { font-size: 0.82rem; }
+.dash-preco { font-size: 0.82rem; font-weight: 700; border: 1px solid var(--borda); border-radius: 999px; padding: 2px 8px; }
+.dash-quando { gap: 8px; margin-top: 2px; }
+.dash-quando > strong { color: var(--primaria); font-size: 0.88rem; }
+
+.dash-ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.dash-ranking li { display: flex; gap: 12px; align-items: center; }
+.dash-ranking .cresce { display: flex; flex-direction: column; gap: 4px; }
+.dash-ranking .barra { display: block; }
+.dash-posicao { width: 32px; text-align: center; font-size: 1.4rem; font-weight: 800; color: var(--texto-suave); flex: none; }

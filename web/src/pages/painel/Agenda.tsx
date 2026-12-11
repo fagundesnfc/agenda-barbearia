@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { useBarbeariaAtual } from '../../contexts/BarbeariaContext';
 import { mensagemErro, ou, supabase, urlDoApp } from '../../lib/supabase';
 import { useProfissionais } from '../../lib/consultas';
@@ -21,7 +22,9 @@ export function Agenda() {
   const [data, setData] = useState(() => hojeNoFuso(tz));
   const [filtro, setFiltro] = useState<string | 'todos'>('todos');
   const [aberto, setAberto] = useState<ItemAgenda | null>(null);
-  const [novo, setNovo] = useState(false);
+  // ?novo=1 (atalho do Início) já abre o formulário de novo agendamento
+  const [params] = useSearchParams();
+  const [novo, setNovo] = useState(() => params.get('novo') === '1');
   const [mostrarCancelados, setMostrarCancelados] = useState(false);
   const [verEspera, setVerEspera] = useState(false);
 

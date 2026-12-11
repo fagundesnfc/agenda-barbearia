@@ -107,10 +107,11 @@ export interface ItemMenu {
 export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): ItemMenu[] {
   if (ehDono) {
     return [
+      { para: 'inicio', icone: '🏠', rotulo: 'Início', principal: true },
       { para: 'agenda', icone: '📅', rotulo: 'Agenda', principal: true },
       { para: 'fila', icone: '🚶', rotulo: 'Fila', principal: true },
       { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
-      { para: 'financeiro', icone: '💰', rotulo: 'Financeiro', principal: true },
+      { para: 'financeiro', icone: '💰', rotulo: 'Financeiro', principal: false },
       { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: false },
       { para: 'planos', icone: '🎟️', rotulo: 'Planos', principal: false },
       { para: 'avaliacoes', icone: '⭐', rotulo: 'Avaliações', principal: false },
