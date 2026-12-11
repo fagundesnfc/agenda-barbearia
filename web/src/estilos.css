@@ -786,3 +786,66 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-hei
 .dash-ranking .cresce { display: flex; flex-direction: column; gap: 4px; }
 .dash-ranking .barra { display: block; }
 .dash-posicao { width: 32px; text-align: center; font-size: 1.4rem; font-weight: 800; color: var(--texto-suave); flex: none; }
+
+/* =============================================================================
+   Agenda: visões de semana e mês · classes "ag-"
+   ============================================================================= */
+.ag-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; }
+.ag-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.ag-legenda i, .ag-mes-item i, .ag-mes-pontos i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* semana: lista por dia no celular, 7 colunas no computador */
+.ag-semana { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .ag-semana { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } }
+.ag-dia {
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-sm);
+  padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+@media (min-width: 900px) { .ag-dia { min-height: 220px; } }
+.ag-dia-topo { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px; }
+.ag-dia-topo span { color: var(--texto-suave); font-size: 0.8rem; text-transform: uppercase; font-weight: 700; }
+.ag-dia-topo strong { font-size: 1.2rem; }
+.ag-dia-topo small {
+  margin-left: auto; font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+  background: var(--superficie-2); color: var(--texto-suave);
+}
+.ag-hoje { border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria); }
+.ag-hoje .ag-dia-topo strong, .ag-hoje .ag-mes-num { color: var(--primaria); }
+.ag-livre { padding: 0 4px; font-size: 0.8rem; }
+.ag-item {
+  display: flex; flex-direction: column; gap: 0; text-align: left; width: 100%; min-width: 0;
+  font: inherit; color: inherit; cursor: pointer;
+  background: var(--superficie-2); border: 0; border-left: 4px solid var(--primaria); border-radius: 8px; padding: 6px 8px;
+}
+.ag-item strong { font-size: 0.82rem; }
+.ag-item span { font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-item small { font-size: 0.74rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-concluido { opacity: 0.7; }
+.ag-cancelado, .ag-faltou { opacity: 0.5; }
+.ag-cancelado span { text-decoration: line-through; }
+
+/* mês: calendário */
+.ag-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ag-mes-cab { text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--texto-suave); text-transform: uppercase; padding: 4px 0; }
+.ag-mes-dia {
+  position: relative; min-height: 58px; min-width: 0; padding: 6px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px; font: inherit; color: inherit;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px;
+}
+.ag-fora { opacity: 0.4; }
+.ag-mes-num { font-weight: 700; font-size: 0.9rem; }
+.ag-mes-qtd {
+  align-self: flex-start; font-size: 0.68rem; font-weight: 800; min-width: 18px; text-align: center;
+  padding: 1px 5px; border-radius: 999px; background: var(--primaria); color: var(--primaria-texto);
+}
+.ag-mes-lista { display: none; }
+.ag-mes-pontos { display: none; }
+@media (min-width: 900px) {
+  .ag-mes { gap: 6px; }
+  .ag-mes-dia { min-height: 112px; padding: 8px; }
+  .ag-mes-qtd { position: absolute; top: 6px; right: 6px; }
+  .ag-mes-lista { display: flex; flex-direction: column; gap: 2px; }
+  .ag-mes-pontos { display: none; }
+  .ag-mes-item { display: flex; align-items: center; gap: 5px; font-size: 0.74rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ag-mes-mais { font-size: 0.72rem; color: var(--texto-suave); font-weight: 700; }
+}
