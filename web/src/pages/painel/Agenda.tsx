@@ -11,6 +11,7 @@ import { capitalizar, dataPorExtenso, hojeNoFuso, horaNoFuso, somarDias } from '
 import { ROTULO_TURNO, type ItemAgenda, type ItemListaEspera } from '../../lib/tipos';
 import { BadgeStatus, Carregando, Erro, Modal, Vazio } from '../../components/ui';
 import { ResumoDoDia } from '../../components/ResumoDoDia';
+import { AgendaPeriodo, moverPeriodo, tituloDoPeriodo, type Visao } from '../../components/AgendaPeriodo';
 import { DetalheAgendamento } from './DetalheAgendamento';
 import { NovoAgendamento } from './NovoAgendamento';
 
@@ -20,6 +21,7 @@ export function Agenda() {
   const qc = useQueryClient();
 
   const [data, setData] = useState(() => hojeNoFuso(tz));
+  const [visao, setVisao] = useState<Visao>('dia');
   const [filtro, setFiltro] = useState<string | 'todos'>('todos');
   const [aberto, setAberto] = useState<ItemAgenda | null>(null);
   // ?novo=1 (atalho do Início) já abre o formulário de novo agendamento
@@ -72,25 +74,35 @@ export function Agenda() {
       <div className="linha-entre">
         <div>
           <h1 style={{ margin: 0 }}>
-            {data === hoje ? 'Hoje' : data === somarDias(hoje, 1) ? 'Amanhã' : capitalizar(dataPorExtenso(data).split(',')[0])}
+            {visao !== 'dia'
+              ? tituloDoPeriodo(visao, data)
+              : data === hoje ? 'Hoje' : data === somarDias(hoje, 1) ? 'Amanhã' : capitalizar(dataPorExtenso(data).split(',')[0])}
           </h1>
-          <small className="suave">{dataPorExtenso(data)}</small>
+          <small className="suave">{visao === 'dia' ? dataPorExtenso(data) : visao === 'semana' ? 'Semana' : 'Mês'}</small>
         </div>
         <button className="btn btn-primario" onClick={() => setNovo(true)}>+ Agendar</button>
       </div>
 
-      {meuProfissionalId && data === hoje && (
+      <div className="abas" role="group" aria-label="Visão da agenda">
+        {(['dia', 'semana', 'mes'] as Visao[]).map((v) => (
+          <button key={v} className="aba" aria-pressed={visao === v} onClick={() => setVisao(v)}>
+            {v === 'dia' ? 'Dia' : v === 'semana' ? 'Semana' : 'Mês'}
+          </button>
+        ))}
+      </div>
+
+      {visao === 'dia' && meuProfissionalId && data === hoje && (
         <ResumoDoDia profissionalId={meuProfissionalId} agendaDeHoje={agenda.data ?? []} />
       )}
 
       <div className="linha" style={{ flexWrap: 'nowrap' }}>
-        <button className="btn btn-pequeno" onClick={() => setData(somarDias(data, -1))} aria-label="Dia anterior">←</button>
+        <button className="btn btn-pequeno" onClick={() => setData(moverPeriodo(visao, data, -1))} aria-label="Anterior">←</button>
         <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ minHeight: 36 }} />
-        <button className="btn btn-pequeno" onClick={() => setData(somarDias(data, 1))} aria-label="Próximo dia">→</button>
+        <button className="btn btn-pequeno" onClick={() => setData(moverPeriodo(visao, data, 1))} aria-label="Próximo">→</button>
         {data !== hoje && <button className="btn btn-pequeno" onClick={() => setData(hoje)}>Hoje</button>}
       </div>
 
-      <div className="linha-entre">
+      {visao === 'dia' && <div className="linha-entre">
         <small className="suave">
           {ativos.length} atendimento{ativos.length === 1 ? '' : 's'} · {moeda(previsto)} previsto
         </small>
@@ -103,7 +115,7 @@ export function Agenda() {
           <input type="checkbox" checked={mostrarCancelados} onChange={(e) => setMostrarCancelados(e.target.checked)} />
           cancelados
         </label>
-      </div>
+      </div>}
 
       {ehDono && colunas.length > 1 && (
         <div className="abas" role="group" aria-label="Profissional">
@@ -114,7 +126,26 @@ export function Agenda() {
         </div>
       )}
 
-      {agenda.isLoading || profs.isLoading ? (
+      {visao !== 'dia' && colunas.length > 0 ? (
+        <>
+          <label className="check" style={{ minHeight: 0, fontSize: '0.85rem' }}>
+            <input type="checkbox" checked={mostrarCancelados} onChange={(e) => setMostrarCancelados(e.target.checked)} />
+            mostrar cancelados
+          </label>
+          <AgendaPeriodo
+            visao={visao}
+            data={data}
+            hoje={hoje}
+            barbeariaId={barbearia.id}
+            tz={tz}
+            profissionais={profs.data ?? []}
+            visiveis={visiveis.map((p) => p.id)}
+            mostrarCancelados={mostrarCancelados}
+            aoAbrir={setAberto}
+            aoEscolherDia={(d) => { setData(d); setVisao('dia'); }}
+          />
+        </>
+      ) : agenda.isLoading || profs.isLoading ? (
         <Carregando />
       ) : agenda.error ? (
         <Erro erro={agenda.error} />
