@@ -849,3 +849,27 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-hei
   .ag-mes-item { display: flex; align-items: center; gap: 5px; font-size: 0.74rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ag-mes-mais { font-size: 0.72rem; color: var(--texto-suave); font-weight: 700; }
 }
+
+/* =============================================================================
+   Relatórios · classes "rel-"
+   ============================================================================= */
+.rel-numeros { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .rel-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .rel-numeros { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rel-numeros .numero strong { font-size: 1.3rem; font-weight: 800; }
+.rel-variacao { font-size: 0.78rem; font-weight: 700; }
+.rel-titulo { font-size: 1.05rem; margin: 0; }
+
+.rel-colunas { display: grid; gap: 3px; height: 180px; align-items: end; }
+.rel-coluna { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; gap: 4px; }
+.rel-coluna-barra { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--primaria) 55%, var(--superficie-2)); }
+.rel-coluna-destaque .rel-coluna-barra { background: var(--primaria); }
+.rel-coluna small { font-size: 0.66rem; color: var(--texto-suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.rel-tabela-rolagem { overflow-x: auto; margin: 0 -4px; }
+.rel-tabela { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.rel-tabela th { text-align: left; font-size: 0.74rem; color: var(--texto-suave); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.rel-tabela td { padding: 8px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.rel-tabela tr:last-child td { border-bottom: 0; }
+.rel-tabela th:not(:first-child), .rel-tabela td.num { text-align: right; }
+.rel .grade-2 > * { min-width: 0; }
