@@ -190,6 +190,7 @@ function Painel() {
           {entrouMesPassado > 0 && (
             <small className="suave">Mês passado entrou {moeda(entrouMesPassado)} no caixa.</small>
           )}
+          <Link className="btn btn-fantasma btn-bloco" to="/painel/relatorios">Ver relatórios completos</Link>
         </Cartao>
 
         {/* planos + clientes */}

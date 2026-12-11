@@ -18,6 +18,7 @@ import { Fila } from './Fila';
 import { Planos } from './Planos';
 import { Avaliacoes } from './Avaliacoes';
 import { Dashboard } from './Dashboard';
+import { Relatorios } from './Relatorios';
 
 /** Rotas do painel (carregadas sob demanda a partir de App.tsx). */
 export function RotasPainel() {
@@ -27,6 +28,7 @@ export function RotasPainel() {
         <Route element={<PainelLayout />}>
           <Route index element={<Navigate to="inicio" replace />} />
           <Route path="inicio" element={<Dashboard />} />
+          <Route path="relatorios" element={<Relatorios />} />
           <Route path="nova-barbearia" element={<NovaBarbearia />} />
           <Route path="agenda" element={<Agenda />} />
           <Route path="folgas" element={<MinhasFolgas />} />

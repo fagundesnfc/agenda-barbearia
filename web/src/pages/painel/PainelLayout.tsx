@@ -112,6 +112,7 @@ export function itensDoMenu(ehDono: boolean, meuProfissionalId: string | null): 
       { para: 'fila', icone: '🚶', rotulo: 'Fila', principal: true },
       { para: 'clientes', icone: '🙋', rotulo: 'Clientes', principal: true },
       { para: 'financeiro', icone: '💰', rotulo: 'Financeiro', principal: false },
+      { para: 'relatorios', icone: '📊', rotulo: 'Relatórios', principal: false },
       { para: 'comissoes', icone: '🧾', rotulo: 'Comissões', principal: false },
       { para: 'planos', icone: '🎟️', rotulo: 'Planos', principal: false },
       { para: 'avaliacoes', icone: '⭐', rotulo: 'Avaliações', principal: false },
